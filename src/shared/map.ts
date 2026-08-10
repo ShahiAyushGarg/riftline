@@ -97,8 +97,10 @@ export const MAP_BOXES: Box[] = [
   box(10, 1.25, 20, 5, 2.5, 5, "crate"),
   box(9, 1, -18, 3, 2, 3, "crate"),
   box(-9, 1, 18, 3, 2, 3, "crate"),
-  box(0, 1.5, -21, 10, 3, 2, "barrier"),
-  box(0, 1.5, 21, 10, 3, 2, "barrier"),
+  // chest-high spawn barriers: cover without blocking the spawn sightline
+  box(0, 0.8, -19, 10, 1.6, 1.2, "barrier"),
+  box(0, 0.8, 19, 10, 1.6, 1.2, "barrier"),
+
 
   // scattered crates in mid lanes
   box(-14, 0.9, -8, 1.8, 1.8, 1.8, "crate"),
