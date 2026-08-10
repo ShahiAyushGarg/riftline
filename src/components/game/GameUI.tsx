@@ -31,6 +31,7 @@ function fmtTime(ms: number) {
 export function GameUI() {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<GameEngine | null>(null);
+  const pendingStartRef = useRef<Extract<ServerMessage, { t: "match_start" }> | null>(null);
   const hud = useHud();
 
   const [screen, setScreen] = useState<Screen>("menu");
@@ -76,7 +77,9 @@ export function GameUI() {
       setStatusDetail(detail ?? "");
       patchHud({ connected: s === "open" }, true);
     });
-    return off;
+    return () => {
+      off();
+    };
   }, []);
 
   /* ---------- server messages that drive React screens ---------- */
@@ -108,6 +111,8 @@ export function GameUI() {
           window.setTimeout(() => setError(null), 3500);
           break;
         case "match_start":
+          pendingStartRef.current = m;
+          engineRef.current?.applyMatchStart(m);
           setRoom(m.room);
           setLoadingMap(true);
           setScreen("match");
@@ -154,7 +159,9 @@ export function GameUI() {
           break;
       }
     });
-    return off;
+    return () => {
+      off();
+    };
   }, []);
 
   /* ---------- engine lifecycle ---------- */
@@ -168,6 +175,7 @@ export function GameUI() {
       onScoreboard: setScoreboard,
     });
     engineRef.current = engine;
+    if (pendingStartRef.current) engine.applyMatchStart(pendingStartRef.current);
     audio.stopMenuMusic();
     return () => {
       engine.dispose();
