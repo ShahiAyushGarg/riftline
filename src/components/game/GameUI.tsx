@@ -175,6 +175,7 @@ export function GameUI() {
       onScoreboard: setScoreboard,
     });
     engineRef.current = engine;
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>)["__engine"] = engine;
     if (pendingStartRef.current) engine.applyMatchStart(pendingStartRef.current);
     audio.stopMenuMusic();
     return () => {
