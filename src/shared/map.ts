@@ -97,8 +97,10 @@ export const MAP_BOXES: Box[] = [
   box(10, 1.25, 20, 5, 2.5, 5, "crate"),
   box(9, 1, -18, 3, 2, 3, "crate"),
   box(-9, 1, 18, 3, 2, 3, "crate"),
-  box(0, 1.5, -21, 10, 3, 2, "barrier"),
-  box(0, 1.5, 21, 10, 3, 2, "barrier"),
+  // chest-high spawn barriers: cover without blocking the spawn sightline
+  box(0, 0.8, -19, 10, 1.6, 1.2, "barrier"),
+  box(0, 0.8, 19, 10, 1.6, 1.2, "barrier"),
+
 
   // scattered crates in mid lanes
   box(-14, 0.9, -8, 1.8, 1.8, 1.8, "crate"),
@@ -117,23 +119,26 @@ export const MAP_BOXES: Box[] = [
   box(-16, 3, 16, 2, 6, 2, "pillar"),
 ];
 
+// yaw follows the Three.js convention: 0 looks toward -Z, PI toward +Z.
+// Team A holds the -Z end and must face +Z; team B is the mirror.
 export const SPAWN_POINTS: SpawnPoint[] = [
-  { pos: [-6, 0, -24], yaw: 0, team: "A" },
-  { pos: [-2, 0, -25], yaw: 0, team: "A" },
-  { pos: [2, 0, -25], yaw: 0, team: "A" },
-  { pos: [6, 0, -24], yaw: 0, team: "A" },
-  { pos: [-14, 0, -24], yaw: 0.3, team: "A" },
-  { pos: [14, 0, -24], yaw: -0.3, team: "A" },
-  { pos: [-6, 0, 24], yaw: Math.PI, team: "B" },
-  { pos: [-2, 0, 25], yaw: Math.PI, team: "B" },
-  { pos: [2, 0, 25], yaw: Math.PI, team: "B" },
-  { pos: [6, 0, 24], yaw: Math.PI, team: "B" },
-  { pos: [-14, 0, 24], yaw: Math.PI - 0.3, team: "B" },
-  { pos: [14, 0, 24], yaw: Math.PI + 0.3, team: "B" },
-  { pos: [-24, 4, -6], yaw: 1.3, team: null },
-  { pos: [24, 4, 6], yaw: -1.9, team: null },
-  { pos: [-24, 0, 10], yaw: 1.0, team: null },
-  { pos: [24, 0, -10], yaw: -1.0, team: null },
-  { pos: [0, 3.2, 6], yaw: Math.PI, team: null },
-  { pos: [0, 3.2, -6], yaw: 0, team: null },
+  { pos: [-6, 0, -24], yaw: Math.PI, team: "A" },
+  { pos: [-2, 0, -25], yaw: Math.PI, team: "A" },
+  { pos: [2, 0, -25], yaw: Math.PI, team: "A" },
+  { pos: [6, 0, -24], yaw: Math.PI, team: "A" },
+  { pos: [-14, 0, -24], yaw: Math.PI - 0.3, team: "A" },
+  { pos: [14, 0, -24], yaw: Math.PI + 0.3, team: "A" },
+  { pos: [-6, 0, 24], yaw: 0, team: "B" },
+  { pos: [-2, 0, 25], yaw: 0, team: "B" },
+  { pos: [2, 0, 25], yaw: 0, team: "B" },
+  { pos: [6, 0, 24], yaw: 0, team: "B" },
+  { pos: [-14, 0, 24], yaw: 0.3, team: "B" },
+  { pos: [14, 0, 24], yaw: -0.3, team: "B" },
+  { pos: [-24, 4, -6], yaw: -1.9, team: null },
+  { pos: [24, 4, 6], yaw: 1.3, team: null },
+  { pos: [-24, 0, 10], yaw: -1.9, team: null },
+  { pos: [24, 0, -10], yaw: 1.9, team: null },
+  { pos: [0, 3.2, 6], yaw: 0, team: null },
+  { pos: [0, 3.2, -6], yaw: Math.PI, team: null },
 ];
+

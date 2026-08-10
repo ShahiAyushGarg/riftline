@@ -580,24 +580,33 @@ export class GameEngine {
 
   /* --------------------------- server messages --------------------------- */
 
+  /**
+   * Applies a match_start payload. Public because the engine is mounted by
+   * React *after* the message arrives, so GameUI replays the last one.
+   */
+  public applyMatchStart(m: Extract<ServerMessage, { t: "match_start" }>) {
+    this.phys = createPhysicsState(m.spawn);
+    this.yaw = m.yaw;
+    this.pitch = 0;
+    this.alive = true;
+    this.playing = true;
+    this.health = MAX_HEALTH;
+    this.weapon = DEFAULT_WEAPON;
+    this.setWeaponModel(DEFAULT_WEAPON);
+    this.mag = WEAPONS[DEFAULT_WEAPON].magSize;
+    this.reserve = WEAPONS[DEFAULT_WEAPON].reserveAmmo;
+    this.reloading = false;
+    const me = m.room.players.find((p) => p.id === net.playerId);
+    this.team = me?.team ?? null;
+    this.recolorRemotes(m.room.players);
+  }
+
   private onServerMessage(m: ServerMessage) {
     switch (m.t) {
       case "match_start": {
-        this.phys = createPhysicsState(m.spawn);
-        this.yaw = m.yaw;
-        this.pitch = 0;
-        this.alive = true;
-        this.playing = true;
-        this.health = MAX_HEALTH;
-        this.weapon = DEFAULT_WEAPON;
-        this.setWeaponModel(DEFAULT_WEAPON);
-        this.mag = WEAPONS[DEFAULT_WEAPON].magSize;
-        this.reserve = WEAPONS[DEFAULT_WEAPON].reserveAmmo;
-        this.reloading = false;
-        const me = m.room.players.find((p) => p.id === net.playerId);
-        this.team = me?.team ?? null;
-        this.recolorRemotes(m.room.players);
+        this.applyMatchStart(m);
         break;
+
       }
       case "self": {
         this.health = m.health;

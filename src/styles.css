@@ -62,40 +62,65 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+  /* Foundry Yard: gunmetal + hazard amber tactical identity */
+  --radius: 0.25rem;
+  --background: oklch(0.17 0.012 250);
+  --foreground: oklch(0.94 0.008 240);
+  --card: oklch(0.22 0.014 250);
+  --card-foreground: oklch(0.94 0.008 240);
+  --popover: oklch(0.2 0.014 250);
+  --popover-foreground: oklch(0.94 0.008 240);
+  --primary: oklch(0.79 0.16 76);
+  --primary-foreground: oklch(0.18 0.02 60);
+  --secondary: oklch(0.28 0.016 250);
+  --secondary-foreground: oklch(0.94 0.008 240);
+  --muted: oklch(0.26 0.014 250);
+  --muted-foreground: oklch(0.68 0.02 245);
+  --accent: oklch(0.66 0.13 205);
+  --accent-foreground: oklch(0.16 0.02 250);
+  --destructive: oklch(0.6 0.22 25);
+  --destructive-foreground: oklch(0.97 0.01 60);
+  --border: oklch(0.34 0.018 250);
+  --input: oklch(0.34 0.018 250);
+  --ring: oklch(0.79 0.16 76);
+  --menu-glow: oklch(0.79 0.16 76 / 14%);
+  --chart-1: oklch(0.79 0.16 76);
+  --chart-2: oklch(0.66 0.13 205);
+  --chart-3: oklch(0.6 0.22 25);
+  --chart-4: oklch(0.72 0.15 150);
+  --chart-5: oklch(0.7 0.12 300);
+  --sidebar: oklch(0.2 0.014 250);
+  --sidebar-foreground: oklch(0.94 0.008 240);
+  --sidebar-primary: oklch(0.79 0.16 76);
+  --sidebar-primary-foreground: oklch(0.18 0.02 60);
+  --sidebar-accent: oklch(0.28 0.016 250);
+  --sidebar-accent-foreground: oklch(0.94 0.008 240);
+  --sidebar-border: oklch(0.34 0.018 250);
+  --sidebar-ring: oklch(0.79 0.16 76);
 }
+
+@theme inline {
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+}
+
+@utility panel {
+  border: 1px solid var(--color-border);
+  background-color: color-mix(in oklab, var(--color-card) 88%, transparent);
+  backdrop-filter: blur(6px);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  box-shadow: 0 10px 30px oklch(0 0 0 / 35%);
+}
+
+@utility hud-card {
+  border: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent);
+  background-color: oklch(0.15 0.01 250 / 55%);
+  border-radius: var(--radius);
+  padding: 0.375rem 0.625rem;
+  backdrop-filter: blur(3px);
+}
+
 
 .dark {
   --background: oklch(0.129 0.042 264.695);
@@ -141,4 +166,198 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
   }
+}
+
+/* --- Riftline UI primitives --- */
+@utility btn-base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease,
+    transform 80ms ease;
+  &:active {
+    transform: translateY(1px);
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+@utility btn-primary {
+  @apply btn-base;
+  background-color: var(--color-primary);
+  color: var(--color-primary-foreground);
+  &:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--color-primary) 88%, white);
+  }
+}
+
+@utility btn-accent {
+  @apply btn-base;
+  background-color: var(--color-accent);
+  color: var(--color-accent-foreground);
+  &:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--color-accent) 88%, white);
+  }
+}
+
+@utility btn-outline {
+  @apply btn-base;
+  border-color: var(--color-border);
+  color: var(--color-foreground);
+  background-color: transparent;
+  &:hover:not(:disabled) {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+}
+
+@utility btn-ghost {
+  @apply btn-base;
+  color: var(--color-muted-foreground);
+  background-color: transparent;
+  &:hover:not(:disabled) {
+    color: var(--color-foreground);
+    background-color: var(--color-secondary);
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+/* --- in-game overlay (built imperatively by the engine, plain CSS) --- */
+.game-crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  --spread: 6px;
+  --ch-scale: 1;
+  transform: translate(-50%, -50%) scale(var(--ch-scale));
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+.game-crosshair .ch {
+  position: absolute;
+  background: oklch(0.95 0.16 130);
+  box-shadow: 0 0 2px oklch(0 0 0 / 80%);
+}
+.game-crosshair .ch-t,
+.game-crosshair .ch-b {
+  width: 2px;
+  height: 7px;
+  left: -1px;
+}
+.game-crosshair .ch-t {
+  top: calc(-1 * var(--spread) - 7px);
+}
+.game-crosshair .ch-b {
+  top: var(--spread);
+}
+.game-crosshair .ch-l,
+.game-crosshair .ch-r {
+  height: 2px;
+  width: 7px;
+  top: -1px;
+}
+.game-crosshair .ch-l {
+  left: calc(-1 * var(--spread) - 7px);
+}
+.game-crosshair .ch-r {
+  left: var(--spread);
+}
+.game-crosshair .ch-dot {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  left: -1px;
+  top: -1px;
+  background: oklch(0.95 0.16 130);
+  border-radius: 50%;
+}
+
+.game-hitmarker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  opacity: 0;
+  transition: opacity 90ms linear;
+}
+.game-hitmarker span {
+  position: absolute;
+  width: 10px;
+  height: 2px;
+  background: oklch(0.98 0.02 60);
+  box-shadow: 0 0 3px oklch(0 0 0 / 80%);
+}
+.game-hitmarker span:nth-child(1) {
+  transform: rotate(45deg) translate(6px, 0);
+}
+.game-hitmarker span:nth-child(2) {
+  transform: rotate(45deg) translate(-6px, 0);
+}
+.game-hitmarker span:nth-child(3) {
+  transform: rotate(-45deg) translate(6px, 0);
+}
+.game-hitmarker span:nth-child(4) {
+  transform: rotate(-45deg) translate(-6px, 0);
+}
+
+.game-scope {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 31%, oklch(0 0 0 / 96%) 33% 100%);
+  transition: opacity 80ms linear;
+}
+.game-scope .scope-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 62vh;
+  height: 62vh;
+  transform: translate(-50%, -50%);
+  border: 2px solid oklch(0 0 0 / 70%);
+  border-radius: 50%;
+}
+.game-scope .scope-cross-v,
+.game-scope .scope-cross-h {
+  position: absolute;
+  background: oklch(0.15 0 0 / 85%);
+}
+.game-scope .scope-cross-v {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.game-scope .scope-cross-h {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.game-scope .scope-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: oklch(0.6 0.24 25);
 }
