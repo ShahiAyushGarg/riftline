@@ -87,6 +87,12 @@ export function buildPlayerModel(teamColor: number): {
   torso.castShadow = true;
   group.add(torso);
 
+  // subtle dark rim so saturated team colors pop against the bright arena
+  const rimMat = new THREE.MeshBasicMaterial({ color: 0x10161a, side: THREE.BackSide, transparent: true, opacity: 0.35 });
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(0.61, 0.78, 0.38), rimMat);
+  rim.position.copy(torso.position);
+  group.add(rim);
+
   const chest = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.35), suit);
   chest.position.y = 1.32;
   group.add(chest);
