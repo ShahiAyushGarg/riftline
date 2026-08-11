@@ -10,9 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "dev:all": "concurrently -n web,game -c cyan,magenta \"vite dev\" \"npm run server:dev\"",
-    "server:dev": "tsx watch server/index.ts",
-    "server:start": "tsx server/index.ts"
+    "lint:fix": "eslint . --fix"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
