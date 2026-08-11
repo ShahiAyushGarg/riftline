@@ -14,13 +14,51 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      game_rooms: {
+        Row: {
+          code: string
+          created_at: string
+          host_id: string
+          host_name: string
+          last_seen_at: string
+          match_state: string
+          max_players: number
+          min_players: number
+          mode: string
+          player_count: number
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          host_id: string
+          host_name?: string
+          last_seen_at?: string
+          match_state?: string
+          max_players?: number
+          min_players?: number
+          mode?: string
+          player_count?: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          host_id?: string
+          host_name?: string
+          last_seen_at?: string
+          match_state?: string
+          max_players?: number
+          min_players?: number
+          mode?: string
+          player_count?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      prune_stale_game_rooms: { Args: never; Returns: undefined }
     }
     Enums: {
       [_ in never]: never
