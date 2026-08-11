@@ -113,7 +113,19 @@ export class NetClient {
     if (this.status === "open" || this.status === "connecting") return;
     this.setStatus("connecting");
     void this.verifyBackend();
+    if (typeof window !== "undefined" && !this.unloadBound) {
+      this.unloadBound = true;
+      window.addEventListener("pagehide", () => {
+        // best-effort: drop our hosted room from the directory when the tab closes
+        if (this.roomCode && this.host) {
+          void supabase.from("game_rooms").delete().eq("code", this.roomCode);
+        }
+      });
+    }
   }
+
+  private unloadBound = false;
+
 
   private async verifyBackend() {
     const { error } = await supabase.from("game_rooms").select("code").limit(1);
