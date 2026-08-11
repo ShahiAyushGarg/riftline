@@ -84,6 +84,7 @@ export class GameEngine {
   private recoilYaw = 0;
   private recoilVelPitch = 0;
   private recoilVelYaw = 0;
+  private shake = 0;
   private keys = new Set<string>();
   private mouseDown = false;
   private adsHeld = false;
@@ -184,8 +185,7 @@ export class GameEngine {
     this.overlay.className = "pointer-events-none absolute inset-0 z-10";
     this.crosshair = document.createElement("div");
     this.crosshair.className = "game-crosshair";
-    this.crosshair.innerHTML =
-      '<span class="ch ch-t"></span><span class="ch ch-b"></span><span class="ch ch-l"></span><span class="ch ch-r"></span><span class="ch-dot"></span>';
+    this.crosshair.innerHTML = '<span class="ch-ring"></span><span class="ch-dot"></span>';
     this.hitmarker = document.createElement("div");
     this.hitmarker.className = "game-hitmarker";
     this.hitmarker.innerHTML = '<span></span><span></span><span></span><span></span>';
@@ -543,8 +543,10 @@ export class GameEngine {
     this.recoilVelYaw += (Math.random() * 2 - 1) * horiz * scale * 14;
     this.vmRecoilPos.z += cfg.recoil.kickback * scale;
     this.vmRecoilRot.x -= 0.08 * scale * (cfg.recoil.vertical / 0.5);
-    this.vmRecoilRot.z += (Math.random() * 2 - 1) * 0.03;
+    this.vmRecoilRot.z += (Math.random() * 2 - 1) * 0.015;
     this.crosshairKick = Math.min(24, this.crosshairKick + 6 + cfg.recoil.vertical * 4);
+    // brief, small camera shake on top of the readable recoil kick
+    this.shake = Math.min(1, this.shake + 0.32 + cfg.recoil.vertical * 0.12);
 
     this.muzzleUntil = now + 45;
     audio.playFire(this.weapon);
@@ -910,6 +912,14 @@ export class GameEngine {
     this.camera.rotation.set(0, 0, 0, "YXZ");
     this.camera.rotation.y = this.yaw + this.recoilYaw;
     this.camera.rotation.x = this.pitch + this.recoilPitch;
+    // subtle decaying camera shake, distinct from the readable recoil kick
+    this.shake = Math.max(0, this.shake - 9 * dt);
+    if (this.shake > 0.001) {
+      this.camera.rotation.x += (Math.random() - 0.5) * 0.012 * this.shake;
+      this.camera.rotation.z = (Math.random() - 0.5) * 0.018 * this.shake;
+    } else {
+      this.camera.rotation.z = 0;
+    }
 
     // FOV: base -> sprint bump -> ADS
     const s = getSettings();
@@ -1028,8 +1038,11 @@ export class GameEngine {
     const s = getSettings();
     const speed = Math.hypot(this.phys.vx, this.phys.vz);
     this.crosshairKick = Math.max(0, this.crosshairKick - 0.55);
-    const spread = (6 + speed * 1.6 + this.crosshairKick) * (1 - this.adsAmount * 0.75) * s.crosshairSize;
+    // ring radius reflects live spread; ring is only visible while firing or moving fast
+    const spread = (5 + speed * 1.4 + this.crosshairKick) * (1 - this.adsAmount * 0.75) * s.crosshairSize;
     this.crosshair.style.setProperty("--spread", `${spread.toFixed(1)}px`);
+    const ringOpacity = Math.max(0, Math.min(0.55, this.crosshairKick / 14 + Math.max(0, speed - 3) * 0.06));
+    this.crosshair.style.setProperty("--ring-opacity", ringOpacity.toFixed(2));
     this.crosshair.style.opacity = this.alive && this.playing ? (this.adsAmount > 0.8 && WEAPONS[this.weapon].scopeOverlay ? "0" : "1") : "0";
     this.hitmarker.style.opacity = now < this.hitUntil ? "1" : "0";
     const scoped = WEAPONS[this.weapon].scopeOverlay ? Math.max(0, (this.adsAmount - 0.55) / 0.45) : 0;

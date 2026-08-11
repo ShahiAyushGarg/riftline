@@ -9,13 +9,13 @@ export const PLAYER_HEIGHT = 1.8;
 export const PLAYER_CROUCH_HEIGHT = 1.2;
 export const EYE_OFFSET = 0.15; // below top of head
 
-export const WALK_SPEED = 5.0;
-export const SPRINT_MULT = 1.3;
+export const WALK_SPEED = 4.2;
+export const SPRINT_MULT = 1.25;
 export const CROUCH_MULT = 0.6;
 export const ADS_MULT = 0.72;
 
 export const GROUND_ACCEL = 60;
-export const AIR_ACCEL = 12;
+export const AIR_ACCEL = 9;
 export const GROUND_FRICTION = 11;
 export const AIR_DRAG = 0.4;
 export const GRAVITY = 22;
