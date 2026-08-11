@@ -12,8 +12,8 @@ import {
   RESPAWN_MS,
   TICK_MS,
   TICK_RATE,
-} from "../src/shared/constants";
-import { MAP_NAME, SPAWN_POINTS } from "../src/shared/map";
+} from "@/shared/constants";
+import { MAP_NAME, SPAWN_POINTS } from "@/shared/map";
 import {
   createPhysicsState,
   eyeHeight,
@@ -21,13 +21,13 @@ import {
   raycastMap,
   stepPlayer,
   type PhysicsState,
-} from "../src/shared/physics";
+} from "@/shared/physics";
 import {
   DEFAULT_WEAPON,
   WEAPONS,
   WEAPON_ORDER,
   fireIntervalMs,
-} from "../src/shared/weapons";
+} from "@/shared/weapons";
 import {
   FLAG_ADS,
   FLAG_AIR,
@@ -49,7 +49,7 @@ import {
   type ServerMessage,
   type TeamId,
   type WeaponId,
-} from "../src/shared/types";
+} from "@/shared/types";
 
 export interface Transport {
   send(msg: ServerMessage): void;

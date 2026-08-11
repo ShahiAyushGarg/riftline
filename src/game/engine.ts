@@ -40,9 +40,9 @@ import { buildPlayerModel, buildWeaponModel, muzzleOffset } from "./models";
 import { net } from "./net";
 import { getSettings, subscribeSettings, type Quality } from "./settings";
 
-const TEAM_A_COLOR = 0x1f9e91;
-const TEAM_B_COLOR = 0xe0803a;
-const ENEMY_COLOR = 0xd4563f;
+const TEAM_A_COLOR = 0x1f6fe0; // saturated blue
+const TEAM_B_COLOR = 0xf5871f; // saturated amber/orange
+const ENEMY_COLOR = 0xe0342a;
 
 interface RemotePlayer {
   id: string;
@@ -84,6 +84,7 @@ export class GameEngine {
   private recoilYaw = 0;
   private recoilVelPitch = 0;
   private recoilVelYaw = 0;
+  private shake = 0;
   private keys = new Set<string>();
   private mouseDown = false;
   private adsHeld = false;
@@ -161,7 +162,7 @@ export class GameEngine {
     this.renderer.shadowMap.enabled = s.quality !== "low";
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.autoClear = false;
-    this.renderer.setClearColor(0xdfe7ec, 1);
+    this.renderer.setClearColor(0xeaf2f7, 1);
     container.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.display = "block";
 
@@ -184,8 +185,7 @@ export class GameEngine {
     this.overlay.className = "pointer-events-none absolute inset-0 z-10";
     this.crosshair = document.createElement("div");
     this.crosshair.className = "game-crosshair";
-    this.crosshair.innerHTML =
-      '<span class="ch ch-t"></span><span class="ch ch-b"></span><span class="ch ch-l"></span><span class="ch ch-r"></span><span class="ch-dot"></span>';
+    this.crosshair.innerHTML = '<span class="ch-ring"></span><span class="ch-dot"></span>';
     this.hitmarker = document.createElement("div");
     this.hitmarker.className = "game-hitmarker";
     this.hitmarker.innerHTML = '<span></span><span></span><span></span><span></span>';
@@ -215,12 +215,13 @@ export class GameEngine {
   }
 
   private buildWorld() {
-    this.scene.background = new THREE.Color(0xdfe7ec);
-    this.scene.fog = new THREE.Fog(0xdfe7ec, 70, 170);
+    this.scene.background = new THREE.Color(0xeaf2f7);
+    this.scene.fog = new THREE.Fog(0xeaf2f7, 80, 180);
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xb9c6cc, 1.15);
+    // bright, high-contrast arena lighting so surfaces and players read clearly
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xc7d3d8, 1.5);
     this.scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xfff6e8, 1.5);
+    const sun = new THREE.DirectionalLight(0xfffaf0, 1.85);
     sun.position.set(30, 48, 18);
     sun.castShadow = this.quality !== "low";
     sun.shadow.mapSize.set(this.quality === "high" ? 2048 : 1024, this.quality === "high" ? 2048 : 1024);
@@ -230,19 +231,21 @@ export class GameEngine {
     sun.shadow.camera.bottom = -45;
     sun.shadow.camera.far = 140;
     sun.shadow.bias = -0.0009;
+    sun.shadow.radius = 2.5;
     this.scene.add(sun);
-    const fill = new THREE.DirectionalLight(0xcfe3ff, 0.35);
+    const fill = new THREE.DirectionalLight(0xdcebff, 0.55);
     fill.position.set(-25, 25, -25);
     this.scene.add(fill);
 
+    // light concrete floor, mid-grey walls, clean readable surfaces
     const materials: Record<Box["kind"], THREE.Material> = {
-      floor: new THREE.MeshStandardMaterial({ color: 0xc9d2d7, roughness: 0.95 }),
-      wall: new THREE.MeshStandardMaterial({ color: 0xe3e8ea, roughness: 0.85 }),
-      crate: new THREE.MeshStandardMaterial({ color: 0xb9c3ad, roughness: 0.8 }),
-      platform: new THREE.MeshStandardMaterial({ color: 0xd7dde0, roughness: 0.85 }),
-      step: new THREE.MeshStandardMaterial({ color: 0xcdd5d9, roughness: 0.9 }),
-      pillar: new THREE.MeshStandardMaterial({ color: 0x9fb0b8, roughness: 0.7, metalness: 0.15 }),
-      barrier: new THREE.MeshStandardMaterial({ color: 0x7fa8a0, roughness: 0.6, metalness: 0.1 }),
+      floor: new THREE.MeshStandardMaterial({ color: 0xd9dfe2, roughness: 0.92 }),
+      wall: new THREE.MeshStandardMaterial({ color: 0xaeb7bd, roughness: 0.82 }),
+      crate: new THREE.MeshStandardMaterial({ color: 0xbfc8b4, roughness: 0.78 }),
+      platform: new THREE.MeshStandardMaterial({ color: 0xc7ced2, roughness: 0.82 }),
+      step: new THREE.MeshStandardMaterial({ color: 0xbec7cb, roughness: 0.88 }),
+      pillar: new THREE.MeshStandardMaterial({ color: 0x8fa0a8, roughness: 0.65, metalness: 0.15 }),
+      barrier: new THREE.MeshStandardMaterial({ color: 0x6f9890, roughness: 0.55, metalness: 0.1 }),
     };
 
     const geo = new THREE.BoxGeometry(1, 1, 1);
@@ -271,7 +274,7 @@ export class GameEngine {
     // sky dome ring for orientation
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(190, 16, 10),
-      new THREE.MeshBasicMaterial({ color: 0xeef4f7, side: THREE.BackSide }),
+      new THREE.MeshBasicMaterial({ color: 0xf3f9fc, side: THREE.BackSide }),
     );
     this.scene.add(sky);
 
@@ -543,8 +546,10 @@ export class GameEngine {
     this.recoilVelYaw += (Math.random() * 2 - 1) * horiz * scale * 14;
     this.vmRecoilPos.z += cfg.recoil.kickback * scale;
     this.vmRecoilRot.x -= 0.08 * scale * (cfg.recoil.vertical / 0.5);
-    this.vmRecoilRot.z += (Math.random() * 2 - 1) * 0.03;
+    this.vmRecoilRot.z += (Math.random() * 2 - 1) * 0.015;
     this.crosshairKick = Math.min(24, this.crosshairKick + 6 + cfg.recoil.vertical * 4);
+    // brief, small camera shake on top of the readable recoil kick
+    this.shake = Math.min(1, this.shake + 0.32 + cfg.recoil.vertical * 0.12);
 
     this.muzzleUntil = now + 45;
     audio.playFire(this.weapon);
@@ -910,6 +915,14 @@ export class GameEngine {
     this.camera.rotation.set(0, 0, 0, "YXZ");
     this.camera.rotation.y = this.yaw + this.recoilYaw;
     this.camera.rotation.x = this.pitch + this.recoilPitch;
+    // subtle decaying camera shake, distinct from the readable recoil kick
+    this.shake = Math.max(0, this.shake - 9 * dt);
+    if (this.shake > 0.001) {
+      this.camera.rotation.x += (Math.random() - 0.5) * 0.012 * this.shake;
+      this.camera.rotation.z = (Math.random() - 0.5) * 0.018 * this.shake;
+    } else {
+      this.camera.rotation.z = 0;
+    }
 
     // FOV: base -> sprint bump -> ADS
     const s = getSettings();
@@ -1028,8 +1041,11 @@ export class GameEngine {
     const s = getSettings();
     const speed = Math.hypot(this.phys.vx, this.phys.vz);
     this.crosshairKick = Math.max(0, this.crosshairKick - 0.55);
-    const spread = (6 + speed * 1.6 + this.crosshairKick) * (1 - this.adsAmount * 0.75) * s.crosshairSize;
+    // ring radius reflects live spread; ring is only visible while firing or moving fast
+    const spread = (5 + speed * 1.4 + this.crosshairKick) * (1 - this.adsAmount * 0.75) * s.crosshairSize;
     this.crosshair.style.setProperty("--spread", `${spread.toFixed(1)}px`);
+    const ringOpacity = Math.max(0, Math.min(0.55, this.crosshairKick / 14 + Math.max(0, speed - 3) * 0.06));
+    this.crosshair.style.setProperty("--ring-opacity", ringOpacity.toFixed(2));
     this.crosshair.style.opacity = this.alive && this.playing ? (this.adsAmount > 0.8 && WEAPONS[this.weapon].scopeOverlay ? "0" : "1") : "0";
     this.hitmarker.style.opacity = now < this.hitUntil ? "1" : "0";
     const scoped = WEAPONS[this.weapon].scopeOverlay ? Math.max(0, (this.adsAmount - 0.55) / 0.45) : 0;

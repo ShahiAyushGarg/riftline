@@ -232,9 +232,10 @@ export function stepPlayer(
   const len = Math.hypot(ix, iz) || 1;
   ix /= len;
   iz /= len;
-  // yaw 0 looks toward -Z
-  const wishX = ix * cos - iz * sin;
-  const wishZ = ix * sin + iz * cos;
+  // yaw 0 looks toward -Z. Right vector = (cos(yaw), 0, -sin(yaw)),
+  // forward vector = (-sin(yaw), 0, -cos(yaw)); wish = ix*right - iz*forward.
+  const wishX = ix * cos + iz * sin;
+  const wishZ = -ix * sin + iz * cos;
 
   const accel = s.onGround ? GROUND_ACCEL : AIR_ACCEL;
   if (moving) {

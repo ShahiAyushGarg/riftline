@@ -246,48 +246,42 @@ body {
   left: 50%;
   top: 50%;
   --spread: 6px;
+  --ring-opacity: 0;
   --ch-scale: 1;
   transform: translate(-50%, -50%) scale(var(--ch-scale));
   opacity: 0;
   transition: opacity 120ms linear;
 }
-.game-crosshair .ch {
-  position: absolute;
-  background: oklch(0.95 0.16 130);
-  box-shadow: 0 0 2px oklch(0 0 0 / 80%);
-}
-.game-crosshair .ch-t,
-.game-crosshair .ch-b {
-  width: 2px;
-  height: 7px;
-  left: -1px;
-}
-.game-crosshair .ch-t {
-  top: calc(-1 * var(--spread) - 7px);
-}
-.game-crosshair .ch-b {
-  top: var(--spread);
-}
-.game-crosshair .ch-l,
-.game-crosshair .ch-r {
-  height: 2px;
-  width: 7px;
-  top: -1px;
-}
-.game-crosshair .ch-l {
-  left: calc(-1 * var(--spread) - 7px);
-}
-.game-crosshair .ch-r {
-  left: var(--spread);
-}
+/* precise single-dot reticle: crisp core with a dark outline + soft glow so
+   it reads on both light and dark surfaces */
 .game-crosshair .ch-dot {
   position: absolute;
-  width: 2px;
-  height: 2px;
-  left: -1px;
-  top: -1px;
-  background: oklch(0.95 0.16 130);
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 -1.5px;
   border-radius: 50%;
+  background: oklch(0.99 0 0);
+  box-shadow:
+    0 0 0 1px oklch(0.15 0 0 / 75%),
+    0 0 3px 1px oklch(0 0 0 / 55%);
+}
+/* very subtle dynamic spread ring: hidden while idle, brief low-opacity
+   appearance while firing or moving fast */
+.game-crosshair .ch-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--spread) * 2);
+  height: calc(var(--spread) * 2);
+  margin-left: calc(var(--spread) * -1);
+  margin-top: calc(var(--spread) * -1);
+  border-radius: 50%;
+  border: 1px solid oklch(0.98 0 0 / 70%);
+  box-shadow: 0 0 0 1px oklch(0.1 0 0 / 40%);
+  opacity: var(--ring-opacity);
+  transition: opacity 90ms linear, width 70ms ease, height 70ms ease;
 }
 
 .game-hitmarker {
@@ -295,26 +289,30 @@ body {
   left: 50%;
   top: 50%;
   opacity: 0;
-  transition: opacity 90ms linear;
+  transition: opacity 70ms linear;
 }
 .game-hitmarker span {
   position: absolute;
-  width: 10px;
-  height: 2px;
-  background: oklch(0.98 0.02 60);
-  box-shadow: 0 0 3px oklch(0 0 0 / 80%);
+  width: 8px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: oklch(0.99 0 0);
+  box-shadow: 0 0 0 1px oklch(0 0 0 / 70%), 0 0 3px oklch(0 0 0 / 50%);
 }
 .game-hitmarker span:nth-child(1) {
-  transform: rotate(45deg) translate(6px, 0);
+  transform: rotate(45deg) translate(5px, 0);
 }
 .game-hitmarker span:nth-child(2) {
-  transform: rotate(45deg) translate(-6px, 0);
+  transform: rotate(45deg) translate(-5px, 0);
 }
 .game-hitmarker span:nth-child(3) {
-  transform: rotate(-45deg) translate(6px, 0);
+  transform: rotate(-45deg) translate(5px, 0);
 }
 .game-hitmarker span:nth-child(4) {
-  transform: rotate(-45deg) translate(-6px, 0);
+  transform: rotate(-45deg) translate(-5px, 0);
+}
+.game-hitmarker[data-kill="1"] span {
+  background: oklch(0.75 0.19 40);
 }
 
 .game-scope {
