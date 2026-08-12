@@ -205,7 +205,6 @@ export class GameEngine {
     this.unsubSettings = subscribeSettings((next) => this.applySettings(next));
     this.unsubNet = net.onMessage((m) => this.onServerMessage(m));
 
-    (window as unknown as Record<string, unknown>)['__dbg'] = this;
     this.bindEvents();
     this.clock.start();
     this.loop();
@@ -318,7 +317,7 @@ export class GameEngine {
       if (optic) {
         // ADS transform derived from the optic's own position so that
         // screen centre == camera forward == optic centre == reticle centre.
-        const eyeDist = 0.9;
+        const eyeDist = 0.34;
         this.vmOptics.set(id, {
           optic,
           reticle: optic.children.find((c) => c.type === "Group") as THREE.Group,
