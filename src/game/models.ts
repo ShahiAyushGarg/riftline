@@ -89,7 +89,7 @@ const OPTIC_MATS = {
   glass: new THREE.MeshPhysicalMaterial({
     color: 0x9fd8d2,
     transparent: true,
-    opacity: 0.05,
+    opacity: 0.1,
     roughness: 0.02,
     metalness: 0.1,
     clearcoat: 1,
@@ -176,13 +176,20 @@ export function buildHolographicOptic(): OpticParts {
   put(btn, OPTIC_MATS.screw, [-W / 2 - frame, -0.006, 0.03], [0, 0, Math.PI / 2]);
   put(btn, OPTIC_MATS.screw, [W / 2 + frame, -0.006, 0.03], [0, 0, Math.PI / 2]);
 
-  // glass: front pane (with thickness) + faint inner surface
-  const pane = new THREE.BoxGeometry(W * 0.98, H * 0.98, 0.0035);
+  // glass: single-layer front pane (thickness suggested by the bevelled edge ring)
+  const pane = new THREE.PlaneGeometry(W * 0.98, H * 0.98);
   const glass = put(pane, OPTIC_MATS.glass, [0, 0, -0.012]);
   glass.renderOrder = 2;
   // faint inner-surface sheen (keeps depth separation from the front pane)
-  const inner = put(new THREE.PlaneGeometry(W * 0.9, H * 0.9), OPTIC_MATS.glassInner, [0, 0, 0.01]);
+  const inner = put(new THREE.PlaneGeometry(W * 0.9, H * 0.9), OPTIC_MATS.glassInner, [0, 0, 0.012]);
   inner.renderOrder = 3;
+  // thin bevelled edge around the pane so the glass reads as having thickness
+  const edge = put(
+    new THREE.TorusGeometry(0.0005, 0.0005, 4, 4),
+    OPTIC_MATS.screw,
+    [0, H / 2 - 0.001, -0.012],
+  );
+  edge.scale.set(W * 30, 1, 1);
 
   // holographic reticle: projected just inside the glass
   const reticle = new THREE.Group();
