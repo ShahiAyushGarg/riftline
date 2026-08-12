@@ -87,13 +87,14 @@ const OPTIC_MATS = {
   housingDark: new THREE.MeshStandardMaterial({ color: 0x16191c, roughness: 0.7, metalness: 0.35 }),
   screw: new THREE.MeshStandardMaterial({ color: 0x6b7378, roughness: 0.35, metalness: 0.85 }),
   glass: new THREE.MeshPhysicalMaterial({
-    color: 0xbfe6e2,
+    color: 0x9fd8d2,
     transparent: true,
-    opacity: 0.04,
-    roughness: 0.05,
-    metalness: 0,
-    transmission: 0.98,
-    thickness: 0.01,
+    opacity: 0.05,
+    roughness: 0.02,
+    metalness: 0.1,
+    clearcoat: 1,
+    clearcoatRoughness: 0.05,
+    thickness: 0.004,
     depthWrite: false,
     side: THREE.DoubleSide,
   }),
@@ -179,15 +180,16 @@ export function buildHolographicOptic(): OpticParts {
   const pane = new THREE.BoxGeometry(W * 0.98, H * 0.98, 0.0035);
   const glass = put(pane, OPTIC_MATS.glass, [0, 0, -0.012]);
   glass.renderOrder = 2;
-  const inner = put(new THREE.PlaneGeometry(W * 0.94, H * 0.94), OPTIC_MATS.glassInner, [0, 0, 0.006]);
+  // faint inner-surface sheen (keeps depth separation from the front pane)
+  const inner = put(new THREE.PlaneGeometry(W * 0.9, H * 0.9), OPTIC_MATS.glassInner, [0, 0, 0.01]);
   inner.renderOrder = 3;
 
   // holographic reticle: projected just inside the glass
   const reticle = new THREE.Group();
   reticle.position.set(0, 0, -0.008);
   reticle.renderOrder = 5;
-  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0013, 12), OPTIC_MATS.holo);
-  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.0032, 14), OPTIC_MATS.holoSoft);
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0011, 14), OPTIC_MATS.holo);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.0026, 16), OPTIC_MATS.holoSoft);
   glow.position.z = -0.0005;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.0135, 0.0143, 48), OPTIC_MATS.holoSoft);
   // four thin tick marks around the ring
