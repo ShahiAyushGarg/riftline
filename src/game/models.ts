@@ -89,7 +89,7 @@ const OPTIC_MATS = {
   glass: new THREE.MeshPhysicalMaterial({
     color: 0xbfe6e2,
     transparent: true,
-    opacity: 0.07,
+    opacity: 0.04,
     roughness: 0.05,
     metalness: 0,
     transmission: 0.98,
@@ -100,26 +100,26 @@ const OPTIC_MATS = {
   glassInner: new THREE.MeshBasicMaterial({
     color: 0x7fd6cc,
     transparent: true,
-    opacity: 0.025,
+    opacity: 0.012,
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
   }),
   holo: new THREE.MeshBasicMaterial({
-    color: 0x6cf7d8,
+    color: 0x14e2b4,
     transparent: true,
-    opacity: 0.95,
+    opacity: 0.96,
     depthWrite: false,
     depthTest: false,
-    blending: THREE.AdditiveBlending,
+    toneMapped: false,
   }),
   holoSoft: new THREE.MeshBasicMaterial({
-    color: 0x4fe0c4,
+    color: 0x2ad6b4,
     transparent: true,
-    opacity: 0.35,
+    opacity: 0.4,
     depthWrite: false,
     depthTest: false,
-    blending: THREE.AdditiveBlending,
+    toneMapped: false,
   }),
 };
 
