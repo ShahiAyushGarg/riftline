@@ -61,6 +61,150 @@ export function buildWeaponModel(id: WeaponId, thirdPerson = false): THREE.Group
   return g;
 }
 
+/* ---------------------------------------------------------------------- *
+ * Weapon-mounted holographic / reflex optic (real 3D geometry).
+ * Hierarchy: optic -> { mount, housing frames, glass, reticle }
+ * The optic's aim axis is its local origin looking down -Z.
+ * ---------------------------------------------------------------------- */
+
+export interface OpticParts {
+  group: THREE.Group;
+  reticle: THREE.Group;
+  /** local sight-line centre inside the optic group (already at origin) */
+  center: THREE.Vector3;
+}
+
+const OPTIC_MATS = {
+  housing: new THREE.MeshStandardMaterial({ color: 0x23282d, roughness: 0.55, metalness: 0.55 }),
+  housingDark: new THREE.MeshStandardMaterial({ color: 0x16191c, roughness: 0.7, metalness: 0.35 }),
+  screw: new THREE.MeshStandardMaterial({ color: 0x6b7378, roughness: 0.35, metalness: 0.85 }),
+  glass: new THREE.MeshPhysicalMaterial({
+    color: 0xbfe6e2,
+    transparent: true,
+    opacity: 0.16,
+    roughness: 0.06,
+    metalness: 0,
+    transmission: 0.9,
+    thickness: 0.01,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  }),
+  glassInner: new THREE.MeshBasicMaterial({
+    color: 0x7fd6cc,
+    transparent: true,
+    opacity: 0.06,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  }),
+  holo: new THREE.MeshBasicMaterial({
+    color: 0x6cf7d8,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+    depthTest: false,
+    blending: THREE.AdditiveBlending,
+  }),
+  holoSoft: new THREE.MeshBasicMaterial({
+    color: 0x4fe0c4,
+    transparent: true,
+    opacity: 0.35,
+    depthWrite: false,
+    depthTest: false,
+    blending: THREE.AdditiveBlending,
+  }),
+};
+
+/** Build a compact tactical holographic sight. Window is ~4.4cm tall. */
+export function buildHolographicOptic(): OpticParts {
+  const group = new THREE.Group();
+  const W = 0.052; // window half-width * 2 reference
+  const H = 0.05;
+  const frame = 0.007;
+
+  const put = (
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    pos: [number, number, number],
+    rot: [number, number, number] = [0, 0, 0],
+  ) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(...pos);
+    m.rotation.set(...rot);
+    group.add(m);
+    return m;
+  };
+
+  // mounting base + supports (below the sight line, clamps onto the rail)
+  put(new THREE.BoxGeometry(W * 0.95, 0.012, 0.075), OPTIC_MATS.housingDark, [0, -H / 2 - 0.026, 0.004]);
+  put(new THREE.BoxGeometry(0.012, 0.03, 0.03), OPTIC_MATS.housing, [-W * 0.36, -H / 2 - 0.01, 0.02]);
+  put(new THREE.BoxGeometry(0.012, 0.03, 0.03), OPTIC_MATS.housing, [W * 0.36, -H / 2 - 0.01, 0.02]);
+  // fasteners
+  const screw = new THREE.CylinderGeometry(0.0035, 0.0035, 0.006, 8);
+  put(screw, OPTIC_MATS.screw, [-W * 0.36, -H / 2 - 0.032, 0.02], [0, 0, Math.PI / 2]);
+  put(screw, OPTIC_MATS.screw, [W * 0.36, -H / 2 - 0.032, 0.02], [0, 0, Math.PI / 2]);
+
+  // hood: upper / lower / left / right frames, bevelled via rounded cylinders
+  const bevel = (len: number, axis: "x" | "y") =>
+    new THREE.CylinderGeometry(frame * 0.62, frame * 0.62, len, 10, 1, false, 0, Math.PI * 2).rotateX(
+      axis === "x" ? Math.PI / 2 : 0,
+    );
+  // upper protective frame
+  put(new THREE.BoxGeometry(W + frame * 2, frame, 0.062), OPTIC_MATS.housing, [0, H / 2 + frame / 2, 0]);
+  put(bevel(W + frame * 2, "y"), OPTIC_MATS.housingDark, [0, H / 2 + frame, -0.031], [0, 0, Math.PI / 2]);
+  // lower frame
+  put(new THREE.BoxGeometry(W + frame * 2, frame, 0.062), OPTIC_MATS.housing, [0, -H / 2 - frame / 2, 0]);
+  // left / right frames
+  put(new THREE.BoxGeometry(frame, H, 0.062), OPTIC_MATS.housing, [-W / 2 - frame / 2, 0, 0]);
+  put(new THREE.BoxGeometry(frame, H, 0.062), OPTIC_MATS.housing, [W / 2 + frame / 2, 0, 0]);
+  // corner bevels
+  put(bevel(H, "y"), OPTIC_MATS.housingDark, [-W / 2 - frame, 0, -0.031]);
+  put(bevel(H, "y"), OPTIC_MATS.housingDark, [W / 2 + frame, 0, -0.031]);
+
+  // rear emitter housing + side control buttons
+  put(new THREE.BoxGeometry(W * 0.5, 0.016, 0.024), OPTIC_MATS.housingDark, [0, -H / 2 + 0.004, 0.038]);
+  const btn = new THREE.CylinderGeometry(0.004, 0.004, 0.004, 8);
+  put(btn, OPTIC_MATS.screw, [-W / 2 - frame, -0.006, 0.03], [0, 0, Math.PI / 2]);
+  put(btn, OPTIC_MATS.screw, [W / 2 + frame, -0.006, 0.03], [0, 0, Math.PI / 2]);
+
+  // glass: front pane (with thickness) + faint inner surface
+  const pane = new THREE.BoxGeometry(W * 0.98, H * 0.98, 0.0035);
+  const glass = put(pane, OPTIC_MATS.glass, [0, 0, -0.012]);
+  glass.renderOrder = 2;
+  const inner = put(new THREE.PlaneGeometry(W * 0.94, H * 0.94), OPTIC_MATS.glassInner, [0, 0, 0.006]);
+  inner.renderOrder = 3;
+
+  // holographic reticle: projected just inside the glass
+  const reticle = new THREE.Group();
+  reticle.position.set(0, 0, -0.008);
+  reticle.renderOrder = 5;
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0018, 12), OPTIC_MATS.holo);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 14), OPTIC_MATS.holoSoft);
+  glow.position.z = -0.0005;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.0125, 0.0138, 40), OPTIC_MATS.holoSoft);
+  // four thin tick marks around the ring
+  const tick = new THREE.PlaneGeometry(0.0012, 0.005);
+  const ticks: THREE.Mesh[] = [];
+  const r = 0.0185;
+  const place: [number, number, number][] = [
+    [0, r, 0],
+    [0, -r, 0],
+    [-r, 0, Math.PI / 2],
+    [r, 0, Math.PI / 2],
+  ];
+  for (const [x, y, rz] of place) {
+    const t = new THREE.Mesh(tick, OPTIC_MATS.holo);
+    t.position.set(x, y, 0);
+    t.rotation.z = rz;
+    ticks.push(t);
+  }
+  reticle.add(dot, glow, ring, ...ticks);
+  for (const c of reticle.children) c.renderOrder = 5;
+  group.add(reticle);
+
+  return { group, reticle, center: new THREE.Vector3(0, 0, 0) };
+}
+
 /** Muzzle offset in weapon-model space. */
 export function muzzleOffset(id: WeaponId): THREE.Vector3 {
   const L = WEAPONS[id].bodyLength;
