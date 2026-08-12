@@ -317,7 +317,7 @@ export class GameEngine {
       if (optic) {
         // ADS transform derived from the optic's own position so that
         // screen centre == camera forward == optic centre == reticle centre.
-        const eyeDist = 0.40;
+        const eyeDist = 0.34;
         this.vmOptics.set(id, {
           optic,
           reticle: optic.children.find((c) => c.type === "Group") as THREE.Group,
