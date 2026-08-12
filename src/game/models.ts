@@ -45,7 +45,7 @@ export function buildWeaponModel(id: WeaponId, thirdPerson = false): THREE.Group
   }
   // handguard accent stripe
   add(new THREE.BoxGeometry(0.082, 0.014, L * 0.28), accent, [0, 0.055, -L * 0.34]);
-  // low-profile sight (kept small so it does not block the target)
+  // low-profile backup sights (kept small so they do not block the target)
   add(new THREE.BoxGeometry(0.014, 0.03, 0.014), dark, [0, 0.072, -L * 0.42]);
   add(new THREE.BoxGeometry(0.014, 0.03, 0.014), dark, [0, 0.072, -L * 0.08]);
 
@@ -56,6 +56,14 @@ export function buildWeaponModel(id: WeaponId, thirdPerson = false): THREE.Group
   }
   if (id === "shotgun") {
     add(new THREE.CylinderGeometry(0.026, 0.026, L * 0.5, 8), dark, [0, -0.03, -L * 0.55], [Math.PI / 2, 0, 0]);
+  }
+
+  // rail-mounted holographic optic (viewmodel only; sniper keeps its scope)
+  if (!thirdPerson && id !== "sniper") {
+    const optic = buildHolographicOptic();
+    optic.group.name = "optic";
+    optic.group.position.set(0, 0.102, -L * 0.26);
+    g.add(optic.group);
   }
 
   return g;
