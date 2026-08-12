@@ -46,8 +46,8 @@ export function buildWeaponModel(id: WeaponId, thirdPerson = false): THREE.Group
   // handguard accent stripe
   add(new THREE.BoxGeometry(0.082, 0.014, L * 0.28), accent, [0, 0.055, -L * 0.34]);
   // low-profile backup sights (kept small so they do not block the target)
-  add(new THREE.BoxGeometry(0.014, 0.03, 0.014), dark, [0, 0.072, -L * 0.42]);
-  add(new THREE.BoxGeometry(0.014, 0.03, 0.014), dark, [0, 0.072, -L * 0.08]);
+  add(new THREE.BoxGeometry(0.014, 0.018, 0.014), dark, [0, 0.058, -L * 0.42]);
+  add(new THREE.BoxGeometry(0.014, 0.018, 0.014), dark, [0, 0.058, -L * 0.08]);
 
   if (id === "sniper") {
     // slim scope tube, intentionally thin + offset so ADS uses the overlay
@@ -89,10 +89,10 @@ const OPTIC_MATS = {
   glass: new THREE.MeshPhysicalMaterial({
     color: 0xbfe6e2,
     transparent: true,
-    opacity: 0.16,
-    roughness: 0.06,
+    opacity: 0.07,
+    roughness: 0.05,
     metalness: 0,
-    transmission: 0.9,
+    transmission: 0.98,
     thickness: 0.01,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -100,7 +100,7 @@ const OPTIC_MATS = {
   glassInner: new THREE.MeshBasicMaterial({
     color: 0x7fd6cc,
     transparent: true,
-    opacity: 0.06,
+    opacity: 0.025,
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
@@ -186,12 +186,12 @@ export function buildHolographicOptic(): OpticParts {
   const reticle = new THREE.Group();
   reticle.position.set(0, 0, -0.008);
   reticle.renderOrder = 5;
-  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0018, 12), OPTIC_MATS.holo);
-  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 14), OPTIC_MATS.holoSoft);
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0013, 12), OPTIC_MATS.holo);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.0032, 14), OPTIC_MATS.holoSoft);
   glow.position.z = -0.0005;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.0125, 0.0138, 40), OPTIC_MATS.holoSoft);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.0135, 0.0143, 48), OPTIC_MATS.holoSoft);
   // four thin tick marks around the ring
-  const tick = new THREE.PlaneGeometry(0.0012, 0.005);
+  const tick = new THREE.PlaneGeometry(0.0009, 0.0045);
   const ticks: THREE.Mesh[] = [];
   const r = 0.0185;
   const place: [number, number, number][] = [
