@@ -205,6 +205,7 @@ export class GameEngine {
     this.unsubSettings = subscribeSettings((next) => this.applySettings(next));
     this.unsubNet = net.onMessage((m) => this.onServerMessage(m));
 
+    (window as unknown as Record<string, unknown>)['__dbg'] = this;
     this.bindEvents();
     this.clock.start();
     this.loop();
