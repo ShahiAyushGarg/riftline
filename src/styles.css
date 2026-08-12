@@ -267,22 +267,32 @@ body {
     0 0 0 1px oklch(0.15 0 0 / 75%),
     0 0 3px 1px oklch(0 0 0 / 55%);
 }
-/* very subtle dynamic spread ring: hidden while idle, brief low-opacity
-   appearance while firing or moving fast */
-.game-crosshair .ch-ring {
+/* four-line hip-fire crosshair: lines expand with live spread. Hidden while
+   ADS so the 3D holographic optic is the only aiming reference. */
+.game-crosshair .ch-line {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: calc(var(--spread) * 2);
-  height: calc(var(--spread) * 2);
-  margin-left: calc(var(--spread) * -1);
-  margin-top: calc(var(--spread) * -1);
-  border-radius: 50%;
-  border: 1px solid oklch(0.98 0 0 / 70%);
-  box-shadow: 0 0 0 1px oklch(0.1 0 0 / 40%);
-  opacity: var(--ring-opacity);
-  transition: opacity 90ms linear, width 70ms ease, height 70ms ease;
+  background: oklch(0.99 0 0 / 92%);
+  box-shadow:
+    0 0 0 1px oklch(0.12 0 0 / 65%),
+    0 0 3px oklch(0 0 0 / 45%);
+  transition: transform 70ms ease;
 }
+.game-crosshair .ch-line.v {
+  width: 2px;
+  height: 7px;
+  margin: -3.5px 0 0 -1px;
+}
+.game-crosshair .ch-line.h {
+  width: 7px;
+  height: 2px;
+  margin: -1px 0 0 -3.5px;
+}
+.game-crosshair .ch-line.up { transform: translateY(calc(var(--spread) * -1 - 5px)); }
+.game-crosshair .ch-line.down { transform: translateY(calc(var(--spread) + 5px)); }
+.game-crosshair .ch-line.left { transform: translateX(calc(var(--spread) * -1 - 5px)); }
+.game-crosshair .ch-line.right { transform: translateX(calc(var(--spread) + 5px)); }
 
 .game-hitmarker {
   position: absolute;

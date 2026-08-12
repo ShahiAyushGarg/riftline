@@ -187,7 +187,10 @@ export class GameEngine {
     this.overlay.className = "pointer-events-none absolute inset-0 z-10";
     this.crosshair = document.createElement("div");
     this.crosshair.className = "game-crosshair";
-    this.crosshair.innerHTML = '<span class="ch-ring"></span><span class="ch-dot"></span>';
+    this.crosshair.innerHTML =
+      '<span class="ch-line v up"></span><span class="ch-line v down"></span>' +
+      '<span class="ch-line h left"></span><span class="ch-line h right"></span>' +
+      '<span class="ch-dot"></span>';
     this.hitmarker = document.createElement("div");
     this.hitmarker.className = "game-hitmarker";
     this.hitmarker.innerHTML = '<span></span><span></span><span></span><span></span>';
@@ -1071,8 +1074,6 @@ export class GameEngine {
     // ring radius reflects live spread; ring is only visible while firing or moving fast
     const spread = (5 + speed * 1.4 + this.crosshairKick) * (1 - this.adsAmount * 0.75) * s.crosshairSize;
     this.crosshair.style.setProperty("--spread", `${spread.toFixed(1)}px`);
-    const ringOpacity = Math.max(0, Math.min(0.55, this.crosshairKick / 14 + Math.max(0, speed - 3) * 0.06));
-    this.crosshair.style.setProperty("--ring-opacity", ringOpacity.toFixed(2));
     // hip fire keeps the four-line crosshair; ADS hands over entirely to the 3D optic
     const chFade = Math.max(0, 1 - this.adsAmount / 0.35);
     this.crosshair.style.opacity = this.alive && this.playing ? chFade.toFixed(2) : "0";
