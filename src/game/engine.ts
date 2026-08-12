@@ -107,6 +107,8 @@ export class GameEngine {
   /* viewmodel */
   private vmGroup = new THREE.Group();
   private vmModels = new Map<WeaponId, THREE.Group>();
+  /** per-weapon holographic optic + the ADS transform that centres it on the camera axis */
+  private vmOptics = new Map<WeaponId, { optic: THREE.Group; reticle: THREE.Group; adsPos: [number, number, number] }>();
   private vmRecoilPos = new THREE.Vector3();
   private vmRecoilRot = new THREE.Vector3();
   private swayTarget = new THREE.Vector2();
@@ -185,7 +187,10 @@ export class GameEngine {
     this.overlay.className = "pointer-events-none absolute inset-0 z-10";
     this.crosshair = document.createElement("div");
     this.crosshair.className = "game-crosshair";
-    this.crosshair.innerHTML = '<span class="ch-ring"></span><span class="ch-dot"></span>';
+    this.crosshair.innerHTML =
+      '<span class="ch-line v up"></span><span class="ch-line v down"></span>' +
+      '<span class="ch-line h left"></span><span class="ch-line h right"></span>' +
+      '<span class="ch-dot"></span>';
     this.hitmarker = document.createElement("div");
     this.hitmarker.className = "game-hitmarker";
     this.hitmarker.innerHTML = '<span></span><span></span><span></span><span></span>';
@@ -306,7 +311,19 @@ export class GameEngine {
     for (const id of WEAPON_ORDER) {
       const m = buildWeaponModel(id);
       m.visible = id === this.weapon;
-      m.scale.setScalar(WEAPONS[id].scale);
+      const scale = WEAPONS[id].scale;
+      m.scale.setScalar(scale);
+      const optic = m.getObjectByName("optic") as THREE.Group | undefined;
+      if (optic) {
+        // ADS transform derived from the optic's own position so that
+        // screen centre == camera forward == optic centre == reticle centre.
+        const eyeDist = 0.34;
+        this.vmOptics.set(id, {
+          optic,
+          reticle: optic.children.find((c) => c.type === "Group") as THREE.Group,
+          adsPos: [-optic.position.x * scale, -optic.position.y * scale, -eyeDist - optic.position.z * scale],
+        });
+      }
       this.vmModels.set(id, m);
       this.vmGroup.add(m);
     }
@@ -1000,8 +1017,9 @@ export class GameEngine {
     const bobX = Math.cos(this.bobTime) * 0.016 * bobScale * (sprinting ? 1.5 : 1);
     const bobY = Math.abs(Math.sin(this.bobTime)) * 0.014 * bobScale * (sprinting ? 1.5 : 1);
 
+    const opt = this.vmOptics.get(this.weapon);
     const hip = cfg.hipPos;
-    const ads = cfg.adsPos;
+    const ads = opt ? opt.adsPos : cfg.adsPos;
     const a = this.adsAmount;
     const ease = a * a * (3 - 2 * a);
     // sniper hides the model while scoped (overlay is used instead)
@@ -1016,15 +1034,27 @@ export class GameEngine {
     this.vmRecoilRot.multiplyScalar(Math.max(0, 1 - cfg.recoil.recoverySpeed * dt));
 
     this.vmGroup.position.set(
-      THREE.MathUtils.lerp(hip[0]!, ads[0]!, ease) + this.sway.x * (1 - ease * 0.8) + bobX,
-      THREE.MathUtils.lerp(hip[1]!, ads[1]!, ease) + this.sway.y * (1 - ease * 0.8) + bobY - lower,
+      THREE.MathUtils.lerp(hip[0]!, ads[0]!, ease) + this.sway.x * (1 - ease * 0.94) + bobX,
+      THREE.MathUtils.lerp(hip[1]!, ads[1]!, ease) + this.sway.y * (1 - ease * 0.94) + bobY - lower,
       THREE.MathUtils.lerp(hip[2]!, ads[2]!, ease) + this.vmRecoilPos.z,
     );
     this.vmGroup.rotation.set(
-      THREE.MathUtils.lerp(cfg.hipRot[0]!, cfg.adsRot[0]!, ease) + this.vmRecoilRot.x - this.sway.y * 2,
-      THREE.MathUtils.lerp(cfg.hipRot[1]!, cfg.adsRot[1]!, ease) - this.sway.x * 2 - sprintTilt * 0.6,
+      THREE.MathUtils.lerp(cfg.hipRot[0]!, cfg.adsRot[0]!, ease) + this.vmRecoilRot.x - this.sway.y * 2 * (1 - ease * 0.9),
+      THREE.MathUtils.lerp(cfg.hipRot[1]!, cfg.adsRot[1]!, ease) - this.sway.x * 2 * (1 - ease * 0.9) - sprintTilt * 0.6,
       THREE.MathUtils.lerp(cfg.hipRot[2]!, cfg.adsRot[2]!, ease) + this.vmRecoilRot.z + sprintTilt * 0.5,
     );
+
+    // holographic reticle only projects once the optic is in the line of sight
+    if (opt) {
+      const holo = Math.max(0, (ease - 0.25) / 0.75);
+      opt.reticle.visible = holo > 0.01;
+      opt.reticle.scale.setScalar(1);
+      for (const c of opt.reticle.children as THREE.Mesh[]) {
+        const mat = c.material as THREE.MeshBasicMaterial;
+        if (!mat.userData['baseOpacity']) mat.userData['baseOpacity'] = mat.opacity;
+        mat.opacity = (mat.userData['baseOpacity'] as number) * holo * (0.92 + Math.sin(now / 260) * 0.05);
+      }
+    }
 
     // muzzle flash sits at the barrel tip in viewmodel space
     if (now < this.muzzleUntil && model.visible) {
@@ -1044,9 +1074,9 @@ export class GameEngine {
     // ring radius reflects live spread; ring is only visible while firing or moving fast
     const spread = (5 + speed * 1.4 + this.crosshairKick) * (1 - this.adsAmount * 0.75) * s.crosshairSize;
     this.crosshair.style.setProperty("--spread", `${spread.toFixed(1)}px`);
-    const ringOpacity = Math.max(0, Math.min(0.55, this.crosshairKick / 14 + Math.max(0, speed - 3) * 0.06));
-    this.crosshair.style.setProperty("--ring-opacity", ringOpacity.toFixed(2));
-    this.crosshair.style.opacity = this.alive && this.playing ? (this.adsAmount > 0.8 && WEAPONS[this.weapon].scopeOverlay ? "0" : "1") : "0";
+    // hip fire keeps the four-line crosshair; ADS hands over entirely to the 3D optic
+    const chFade = Math.max(0, 1 - this.adsAmount / 0.35);
+    this.crosshair.style.opacity = this.alive && this.playing ? chFade.toFixed(2) : "0";
     this.hitmarker.style.opacity = now < this.hitUntil ? "1" : "0";
     const scoped = WEAPONS[this.weapon].scopeOverlay ? Math.max(0, (this.adsAmount - 0.55) / 0.45) : 0;
     this.scope.style.opacity = scoped.toFixed(2);
