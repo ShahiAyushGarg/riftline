@@ -11,6 +11,8 @@ export interface WeaponConfig {
   id: WeaponId;
   name: string;
   slot: number;
+  /** short class label shown in the loadout picker */
+  role: string;
   damage: number;
   headshotMultiplier: number;
   /** rounds per minute */
@@ -48,6 +50,7 @@ export const WEAPONS: Record<WeaponId, WeaponConfig> = {
     id: "rifle",
     name: "VK-9 Rifle",
     slot: 1,
+    role: "ASSAULT",
     damage: 24,
     headshotMultiplier: 1.9,
     rpm: 620,
@@ -79,6 +82,7 @@ export const WEAPONS: Record<WeaponId, WeaponConfig> = {
     id: "smg",
     name: "Wasp SMG",
     slot: 2,
+    role: "SKIRMISH",
     damage: 17,
     headshotMultiplier: 1.7,
     rpm: 880,
@@ -110,6 +114,7 @@ export const WEAPONS: Record<WeaponId, WeaponConfig> = {
     id: "shotgun",
     name: "Breaker 12",
     slot: 3,
+    role: "CLOSE QUARTERS",
     damage: 13,
     headshotMultiplier: 1.4,
     rpm: 78,
@@ -141,6 +146,7 @@ export const WEAPONS: Record<WeaponId, WeaponConfig> = {
     id: "sniper",
     name: "Longline .50",
     slot: 4,
+    role: "MARKSMAN",
     damage: 92,
     headshotMultiplier: 2.2,
     rpm: 45,
@@ -168,41 +174,14 @@ export const WEAPONS: Record<WeaponId, WeaponConfig> = {
     color: 0x5f6b75,
     accent: 0x8fbf4d,
   },
-  pistol: {
-    id: "pistol",
-    name: "Sidearm P7",
-    slot: 5,
-    damage: 26,
-    headshotMultiplier: 1.8,
-    rpm: 300,
-    automatic: false,
-    pellets: 1,
-    magSize: 14,
-    reserveAmmo: 70,
-    reloadTimeMs: 1500,
-    switchTimeMs: 320,
-    range: 60,
-    spreadHip: 2.2,
-    spreadAds: 0.5,
-    recoil: { vertical: 0.8, horizontal: 0.12, kickback: 0.034, recoverySpeed: 10 },
-    adsRecoilScale: 0.7,
-    moveSpeedMultiplier: 1.1,
-    adsFov: 78,
-    scopeOverlay: false,
-    hipPos: [0.22, -0.22, -0.34],
-    adsPos: [0.0, -0.115, -0.3],
-    hipRot: [0.02, -0.12, 0.04],
-    adsRot: [0, 0, 0],
-    scale: 0.7,
-    adsTimeMs: 130,
-    bodyLength: 0.34,
-    color: 0x767f88,
-    accent: 0x3fb6a3,
-  },
 };
 
-export const WEAPON_ORDER: WeaponId[] = ["rifle", "smg", "shotgun", "sniper", "pistol"];
+export const WEAPON_ORDER: WeaponId[] = ["rifle", "smg", "shotgun", "sniper"];
 export const DEFAULT_WEAPON: WeaponId = "rifle";
+
+export function isWeaponId(v: unknown): v is WeaponId {
+  return typeof v === "string" && Object.prototype.hasOwnProperty.call(WEAPONS, v);
+}
 
 export function weaponBySlot(slot: number): WeaponId | null {
   return WEAPON_ORDER.find((w) => WEAPONS[w].slot === slot) ?? null;
