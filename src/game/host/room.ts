@@ -152,6 +152,8 @@ export class GameRoom {
   countdownMs = 0;
   emptySince = 0;
   tick = 0;
+  /** AI opponents (quick play) */
+  bots: BotBrain[] = [];
   private lastTickAt = Date.now();
 
   constructor(code: string, mode: GameMode, minPlayers: number) {
@@ -589,6 +591,7 @@ export class GameRoom {
     victim.deaths++;
     victim.lastDeathAt = Date.now();
     victim.respawnAt = Date.now() + RESPAWN_MS;
+    victim.wantsDeploy = victim.isBot;
     if (killer.id !== victim.id) {
       killer.kills++;
       killer.score += headshot ? 125 : 100;
@@ -688,9 +691,12 @@ export class GameRoom {
     const active = this.matchState === "playing" || this.matchState === "countdown";
     if (!active) return;
 
+    for (const b of this.bots) b.think(this, now, dt);
+
     for (const p of this.players.values()) {
-      // respawn
-      if (!p.alive && p.respawnAt > 0 && now >= p.respawnAt && this.matchState === "playing") {
+      // respawn: gated on the player confirming their loadout (auto after 9s)
+      const ready = p.wantsDeploy || now >= p.respawnAt + 9000;
+      if (!p.alive && p.respawnAt > 0 && now >= p.respawnAt && ready && this.matchState === "playing") {
         this.spawnPlayer(p);
       }
       if (p.reloadEndsAt > 0 && now >= p.reloadEndsAt) this.finishReload(p);
