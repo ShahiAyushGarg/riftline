@@ -32,6 +32,8 @@ export interface HostSessionOptions {
   hostId: string;
   hostName: string;
   channel: RealtimeChannel;
+  /** Number of AI opponents to fill the match with (quick play). */
+  bots?: number;
   /** Deliver a message to the host's own local client (no network hop). */
   deliverLocal: (msg: ServerMessage) => void;
 }
@@ -48,6 +50,7 @@ export class HostSession {
   private flushTimer: number | null = null;
   private dbTimer: number | null = null;
   private stopped = false;
+  private botCount = 0;
 
   constructor(opts: HostSessionOptions) {
     this.code = opts.code;
@@ -56,10 +59,18 @@ export class HostSession {
     this.hostName = opts.hostName;
     this.deliverLocal = opts.deliverLocal;
     this.room = new GameRoom(opts.code, opts.mode, opts.minPlayers);
+    this.botCount = opts.bots ?? 0;
 
     this.tickTimer = window.setInterval(() => this.tick(), TICK_MS);
     this.flushTimer = window.setInterval(() => this.flush(), FLUSH_MS);
     this.dbTimer = window.setInterval(() => void this.syncRoomRow(), DB_SYNC_MS);
+  }
+
+  /** Quick play: fill with bots and start immediately. */
+  startBotMatch() {
+    if (this.botCount > 0) this.room.addBots(this.botCount);
+    this.room.startMatch(this.room.hostId);
+    void this.syncRoomRow();
   }
 
   /** The host's own player, created eagerly so it is always player #1. */
@@ -190,8 +201,12 @@ export class HostSession {
         if (this.room.players.has(p.id)) this.room.handleReload(p);
         return;
       }
-      case "switch": {
-        if (this.room.players.has(p.id)) this.room.handleSwitch(p, msg.weapon);
+      case "set_loadout": {
+        if (this.room.players.has(p.id)) this.room.setLoadout(p, msg.weapon);
+        return;
+      }
+      case "deploy": {
+        if (this.room.players.has(p.id)) this.room.deploy(p);
         return;
       }
       case "respawn": {

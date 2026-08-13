@@ -51,7 +51,7 @@ export function createPhysicsState(pos: [number, number, number]): PhysicsState 
   };
 }
 
-const COLLIDERS: Box[] = MAP_BOXES.filter((b) => b.kind !== "floor");
+const COLLIDERS: Box[] = MAP_BOXES.filter((b) => b.kind !== "floor" && !b.decal);
 
 function overlaps(
   px: number,

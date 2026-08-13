@@ -14,6 +14,7 @@ import {
   TICK_RATE,
 } from "@/shared/constants";
 import { MAP_NAME, SPAWN_POINTS } from "@/shared/map";
+import { BOT_NAMES, BotBrain } from "./bot";
 import {
   createPhysicsState,
   eyeHeight,
@@ -68,6 +69,7 @@ export class ServerPlayer {
   sessionToken: string;
   team: TeamId = null;
   isHost = false;
+  isBot = false;
   ready = false;
   kills = 0;
   deaths = 0;
@@ -87,6 +89,10 @@ export class ServerPlayer {
   alive = false;
   respawnAt = 0;
   weapon: WeaponId = DEFAULT_WEAPON;
+  /** loadout used on the next spawn; only changeable in lobby or while dead */
+  loadout: WeaponId = DEFAULT_WEAPON;
+  /** set once the player confirms their loadout after dying */
+  wantsDeploy = true;
   ammo: Record<WeaponId, AmmoState>;
   reloadEndsAt = 0;
   switchingUntil = 0;
@@ -95,7 +101,7 @@ export class ServerPlayer {
   lastDamagedBy: string | null = null;
   lastDeathAt = 0;
 
-  constructor(id: string, name: string, sessionToken: string, transport: Transport) {
+  constructor(id: string, name: string, sessionToken: string, transport: Transport | null) {
     this.id = id;
     this.name = name;
     this.sessionToken = sessionToken;
@@ -127,6 +133,8 @@ export class ServerPlayer {
       score: this.score,
       ping: this.ping,
       connected: this.connected,
+      bot: this.isBot,
+      loadout: this.loadout,
     };
   }
 }
@@ -145,6 +153,8 @@ export class GameRoom {
   countdownMs = 0;
   emptySince = 0;
   tick = 0;
+  /** AI opponents (quick play) */
+  bots: BotBrain[] = [];
   private lastTickAt = Date.now();
 
   constructor(code: string, mode: GameMode, minPlayers: number) {
@@ -164,6 +174,19 @@ export class GameRoom {
 
   get isFull() {
     return this.players.size >= this.settings.maxPlayers;
+  }
+
+  /** Fill the room with AI opponents (quick play). */
+  addBots(count: number) {
+    for (let i = 0; i < count; i++) {
+      if (this.players.size >= this.settings.maxPlayers) break;
+      const id = `bot_${i}_${Math.random().toString(36).slice(2, 7)}`;
+      const p = new ServerPlayer(id, BOT_NAMES[i % BOT_NAMES.length]!, id, null);
+      p.isBot = true;
+      p.ready = true;
+      this.addPlayer(p);
+      this.bots.push(new BotBrain(p));
+    }
   }
 
   addPlayer(p: ServerPlayer) {
@@ -377,7 +400,8 @@ export class GameRoom {
     p.health = MAX_HEALTH;
     p.alive = true;
     p.respawnAt = 0;
-    p.weapon = DEFAULT_WEAPON;
+    p.weapon = p.loadout;
+    p.wantsDeploy = p.isBot;
     p.ammo = ServerPlayer.freshAmmo();
     p.reloadEndsAt = 0;
     p.switchingUntil = 0;
@@ -404,15 +428,29 @@ export class GameRoom {
     if (p.pending.length > 60) p.pending = p.pending.slice(-60);
   }
 
-  handleSwitch(p: ServerPlayer, weapon: WeaponId) {
-    if (!p.alive || !WEAPONS[weapon]) return;
-    const now = Date.now();
-    if (now < p.switchingUntil || weapon === p.weapon) return;
-    p.weapon = weapon;
-    p.switchingUntil = now + WEAPONS[weapon].switchTimeMs;
-    p.reloadEndsAt = 0;
+  /**
+   * Loadout selection is one-at-a-time: it can only change in the lobby or
+   * while dead, never mid-life, so there is no switching back and forth during
+   * a firefight.
+   */
+  setLoadout(p: ServerPlayer, weapon: WeaponId) {
+    if (!WEAPONS[weapon]) return;
+    if (p.alive && this.matchState === "playing") return;
+    p.loadout = weapon;
+    if (!p.alive || this.matchState !== "playing") {
+      p.weapon = weapon;
+      p.ammo = ServerPlayer.freshAmmo();
+    }
     this.sendSelf(p);
+    this.broadcastRoom();
   }
+
+  /** Confirm the chosen loadout and queue the respawn. */
+  deploy(p: ServerPlayer) {
+    if (p.alive) return;
+    p.wantsDeploy = true;
+  }
+
 
   handleReload(p: ServerPlayer) {
     if (!p.alive) return;
@@ -567,6 +605,7 @@ export class GameRoom {
     victim.deaths++;
     victim.lastDeathAt = Date.now();
     victim.respawnAt = Date.now() + RESPAWN_MS;
+    victim.wantsDeploy = victim.isBot;
     if (killer.id !== victim.id) {
       killer.kills++;
       killer.score += headshot ? 125 : 100;
@@ -666,9 +705,12 @@ export class GameRoom {
     const active = this.matchState === "playing" || this.matchState === "countdown";
     if (!active) return;
 
+    for (const b of this.bots) b.think(this, now, dt);
+
     for (const p of this.players.values()) {
-      // respawn
-      if (!p.alive && p.respawnAt > 0 && now >= p.respawnAt && this.matchState === "playing") {
+      // respawn: gated on the player confirming their loadout (auto after 9s)
+      const ready = p.wantsDeploy || now >= p.respawnAt + 9000;
+      if (!p.alive && p.respawnAt > 0 && now >= p.respawnAt && ready && this.matchState === "playing") {
         this.spawnPlayer(p);
       }
       if (p.reloadEndsAt > 0 && now >= p.reloadEndsAt) this.finishReload(p);

@@ -32,7 +32,7 @@ import {
   type TeamId,
   type WeaponId,
 } from "@/shared/types";
-import { DEFAULT_WEAPON, WEAPONS, WEAPON_ORDER, fireIntervalMs, weaponBySlot } from "@/shared/weapons";
+import { DEFAULT_WEAPON, WEAPONS, WEAPON_ORDER, fireIntervalMs } from "@/shared/weapons";
 
 import { audio } from "./audio";
 import { patchHud } from "./hud";
@@ -96,6 +96,8 @@ export class GameEngine {
 
   /* weapons (client-predicted, server authoritative) */
   weapon: WeaponId = DEFAULT_WEAPON;
+  /** loadout chosen for the next spawn */
+  loadout: WeaponId = DEFAULT_WEAPON;
   private mag = WEAPONS[DEFAULT_WEAPON].magSize;
   private reserve = WEAPONS[DEFAULT_WEAPON].reserveAmmo;
   private reloading = false;
@@ -220,37 +222,43 @@ export class GameEngine {
   }
 
   private buildWorld() {
-    this.scene.background = new THREE.Color(0xeaf2f7);
-    this.scene.fog = new THREE.Fog(0xeaf2f7, 80, 180);
+    // ---- sunset theme: warm haze, low orange sun, cool sky above ----
+    const HAZE = 0xf0b183;
+    this.scene.background = new THREE.Color(HAZE);
+    this.scene.fog = new THREE.Fog(HAZE, 55, 165);
+    this.renderer.setClearColor(HAZE, 1);
 
-    // bright, high-contrast arena lighting so surfaces and players read clearly
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xc7d3d8, 1.5);
+    const hemi = new THREE.HemisphereLight(0xffd6a8, 0x6b5540, 1.25);
     this.scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xfffaf0, 1.85);
-    sun.position.set(30, 48, 18);
+    const sun = new THREE.DirectionalLight(0xffb066, 2.1);
+    sun.position.set(-46, 20, -30);
     sun.castShadow = this.quality !== "low";
     sun.shadow.mapSize.set(this.quality === "high" ? 2048 : 1024, this.quality === "high" ? 2048 : 1024);
-    sun.shadow.camera.left = -45;
-    sun.shadow.camera.right = 45;
-    sun.shadow.camera.top = 45;
-    sun.shadow.camera.bottom = -45;
-    sun.shadow.camera.far = 140;
+    sun.shadow.camera.left = -50;
+    sun.shadow.camera.right = 50;
+    sun.shadow.camera.top = 50;
+    sun.shadow.camera.bottom = -50;
+    sun.shadow.camera.far = 160;
     sun.shadow.bias = -0.0009;
     sun.shadow.radius = 2.5;
     this.scene.add(sun);
-    const fill = new THREE.DirectionalLight(0xdcebff, 0.55);
-    fill.position.set(-25, 25, -25);
+    const fill = new THREE.DirectionalLight(0x8fb6ff, 0.5);
+    fill.position.set(30, 26, 30);
     this.scene.add(fill);
 
-    // light concrete floor, mid-grey walls, clean readable surfaces
+    // sand, grass and sun-baked stone
     const materials: Record<Box["kind"], THREE.Material> = {
-      floor: new THREE.MeshStandardMaterial({ color: 0xd9dfe2, roughness: 0.92 }),
-      wall: new THREE.MeshStandardMaterial({ color: 0xaeb7bd, roughness: 0.82 }),
-      crate: new THREE.MeshStandardMaterial({ color: 0xbfc8b4, roughness: 0.78 }),
-      platform: new THREE.MeshStandardMaterial({ color: 0xc7ced2, roughness: 0.82 }),
-      step: new THREE.MeshStandardMaterial({ color: 0xbec7cb, roughness: 0.88 }),
-      pillar: new THREE.MeshStandardMaterial({ color: 0x8fa0a8, roughness: 0.65, metalness: 0.15 }),
-      barrier: new THREE.MeshStandardMaterial({ color: 0x6f9890, roughness: 0.55, metalness: 0.1 }),
+      floor: new THREE.MeshStandardMaterial({ color: 0xd9b183, roughness: 0.96 }),
+      sand: new THREE.MeshStandardMaterial({ color: 0xe0bb8c, roughness: 0.96 }),
+      grass: new THREE.MeshStandardMaterial({ color: 0x7f9a4e, roughness: 0.9 }),
+      rock: new THREE.MeshStandardMaterial({ color: 0xa8825f, roughness: 0.9 }),
+      wall: new THREE.MeshStandardMaterial({ color: 0xc9a980, roughness: 0.85 }),
+      crate: new THREE.MeshStandardMaterial({ color: 0xb68a55, roughness: 0.8 }),
+      wood: new THREE.MeshStandardMaterial({ color: 0x8a5f38, roughness: 0.85 }),
+      platform: new THREE.MeshStandardMaterial({ color: 0xcbb08b, roughness: 0.88 }),
+      step: new THREE.MeshStandardMaterial({ color: 0xc2a582, roughness: 0.9 }),
+      pillar: new THREE.MeshStandardMaterial({ color: 0xb59870, roughness: 0.75, metalness: 0.1 }),
+      barrier: new THREE.MeshStandardMaterial({ color: 0x8c7a52, roughness: 0.7 }),
     };
 
     const geo = new THREE.BoxGeometry(1, 1, 1);
@@ -259,7 +267,7 @@ export class GameEngine {
       const mesh = new THREE.Mesh(geo, materials[b.kind]);
       mesh.position.set(b.c[0], b.c[1], b.c[2]);
       mesh.scale.set(b.h[0] * 2, b.h[1] * 2, b.h[2] * 2);
-      mesh.castShadow = b.kind !== "floor" && this.quality !== "low";
+      mesh.castShadow = b.kind !== "floor" && !b.decal && this.quality !== "low";
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
@@ -270,18 +278,26 @@ export class GameEngine {
     const markerGeo = new THREE.PlaneGeometry(18, 6);
     const mkA = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: TEAM_A_COLOR, transparent: true, opacity: 0.22 }));
     mkA.rotation.x = -Math.PI / 2;
-    mkA.position.set(0, 0.02, -24);
+    mkA.position.set(0, 0.06, -27);
     const mkB = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: TEAM_B_COLOR, transparent: true, opacity: 0.22 }));
     mkB.rotation.x = -Math.PI / 2;
-    mkB.position.set(0, 0.02, 24);
+    mkB.position.set(0, 0.06, 27);
     this.scene.add(mkA, mkB);
 
-    // sky dome ring for orientation
+    // gradient sunset sky dome + low sun disc
     const sky = new THREE.Mesh(
-      new THREE.SphereGeometry(190, 16, 10),
-      new THREE.MeshBasicMaterial({ color: 0xf3f9fc, side: THREE.BackSide }),
+      new THREE.SphereGeometry(220, 24, 16),
+      new THREE.MeshBasicMaterial({ map: makeSunsetSky(), side: THREE.BackSide, fog: false }),
     );
     this.scene.add(sky);
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(14, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.85, fog: false }),
+    );
+    disc.position.set(-150, 16, -120);
+    disc.lookAt(0, 12, 0);
+    this.scene.add(disc);
+
 
     // effect pools
     const tracerGeo = new THREE.BoxGeometry(0.03, 0.03, 1);
@@ -349,19 +365,15 @@ export class GameEngine {
 
   private onKeyDown = (e: KeyboardEvent) => {
     if (!this.isLocked() && e.code !== "Escape") return;
-    if (["Tab", "Space", "ControlLeft", "KeyR", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"].includes(e.code)) {
+    if (["Tab", "Space", "ControlLeft", "KeyR"].includes(e.code)) {
       e.preventDefault();
     }
     if (e.repeat) return;
     this.keys.add(e.code);
     if (e.code === "Tab") this.cb.onScoreboard?.(true);
     if (e.code === "KeyR") this.tryReload();
-    const slotMatch = /^Digit([1-5])$/.exec(e.code);
-    if (slotMatch) {
-      const w = weaponBySlot(Number(slotMatch[1]));
-      if (w) this.trySwitch(w);
-    }
   };
+
 
   private onKeyUp = (e: KeyboardEvent) => {
     this.keys.delete(e.code);
@@ -393,13 +405,10 @@ export class GameEngine {
     if (e.button === 2) this.adsHeld = false;
   };
 
-  private onWheel = (e: WheelEvent) => {
-    if (!this.isLocked()) return;
-    const idx = WEAPON_ORDER.indexOf(this.weapon);
-    const dir = e.deltaY > 0 ? 1 : -1;
-    const next = WEAPON_ORDER[(idx + dir + WEAPON_ORDER.length) % WEAPON_ORDER.length]!;
-    this.trySwitch(next);
+  private onWheel = () => {
+    /* weapon switching is loadout-based; the wheel does nothing in a match */
   };
+
 
   private onContext = (e: Event) => e.preventDefault();
 
@@ -477,25 +486,29 @@ export class GameEngine {
     return this.alive && this.playing;
   }
 
-  private trySwitch(w: WeaponId) {
-    if (!this.canAct() || w === this.weapon) return;
-    const now = performance.now();
-    if (now < this.switchingUntil) return;
-    this.pendingSwitch = w;
-    this.switchingUntil = now + WEAPONS[w].switchTimeMs;
-    this.reloading = false;
-    this.reloadEndsAt = 0;
+  /**
+   * Loadout selection (lobby / after death only). The server owns the rule; the
+   * client just previews the model so the picker feels responsive.
+   */
+  setLoadout(w: WeaponId) {
+    if (this.loadout === w) return;
+    this.loadout = w;
     audio.play("switch");
-    net.send({ t: "switch", weapon: w });
-    // model swap happens at the midpoint of the lower/raise animation
-    window.setTimeout(() => {
-      if (this.disposed || this.pendingSwitch !== w) return;
-      this.setWeaponModel(w);
+    net.send({ t: "set_loadout", weapon: w });
+    if (!this.alive) {
       this.weapon = w;
-      this.pendingSwitch = null;
+      this.setWeaponModel(w);
+      this.mag = WEAPONS[w].magSize;
+      this.reserve = WEAPONS[w].reserveAmmo;
       this.publishWeaponHud();
-    }, WEAPONS[w].switchTimeMs * 0.45);
+    }
   }
+
+  deploy() {
+    net.send({ t: "deploy" });
+    this.requestPointerLock();
+  }
+
 
   private setWeaponModel(w: WeaponId) {
     this.vmModels.forEach((m, id) => {
@@ -613,10 +626,10 @@ export class GameEngine {
     this.alive = true;
     this.playing = true;
     this.health = MAX_HEALTH;
-    this.weapon = DEFAULT_WEAPON;
-    this.setWeaponModel(DEFAULT_WEAPON);
-    this.mag = WEAPONS[DEFAULT_WEAPON].magSize;
-    this.reserve = WEAPONS[DEFAULT_WEAPON].reserveAmmo;
+    this.weapon = this.loadout;
+    this.setWeaponModel(this.loadout);
+    this.mag = WEAPONS[this.loadout].magSize;
+    this.reserve = WEAPONS[this.loadout].reserveAmmo;
     this.reloading = false;
     const me = m.room.players.find((p) => p.id === net.playerId);
     this.team = me?.team ?? null;
@@ -640,6 +653,7 @@ export class GameEngine {
           this.weapon = m.weapons.weapon;
           this.setWeaponModel(this.weapon);
         }
+        if (!m.alive) patchHud({ alive: false, respawnMs: m.respawnInMs });
         this.reconcile(m.pos, m.vel, m.onGround, m.ack);
         break;
       }
@@ -677,6 +691,8 @@ export class GameEngine {
       case "died": {
         this.alive = false;
         this.mouseDown = false;
+        this.adsHeld = false;
+        this.exitPointerLock();
         patchHud({ alive: false, eliminatedBy: m.killer, respawnMs: m.respawnInMs }, true);
         break;
       }
@@ -686,11 +702,11 @@ export class GameEngine {
         this.pitch = 0;
         this.alive = true;
         this.health = m.health;
-        this.weapon = DEFAULT_WEAPON;
+        this.weapon = this.loadout;
         this.pendingSwitch = null;
-        this.setWeaponModel(DEFAULT_WEAPON);
-        this.mag = WEAPONS[DEFAULT_WEAPON].magSize;
-        this.reserve = WEAPONS[DEFAULT_WEAPON].reserveAmmo;
+        this.setWeaponModel(this.loadout);
+        this.mag = WEAPONS[this.loadout].magSize;
+        this.reserve = WEAPONS[this.loadout].reserveAmmo;
         this.reloading = false;
         this.recoilPitch = 0;
         this.recoilYaw = 0;
@@ -1134,6 +1150,25 @@ export class GameEngine {
     this.overlay.remove();
     this.renderer.domElement.remove();
   }
+}
+
+/** Vertical sunset gradient used by the sky dome. */
+function makeSunsetSky(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 8;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, "#2b4a86");
+  g.addColorStop(0.35, "#7d7fb0");
+  g.addColorStop(0.6, "#e79a6c");
+  g.addColorStop(0.82, "#f7c184");
+  g.addColorStop(1, "#f6d7ab");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 8, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function shortestAngle(a: number, b: number) {

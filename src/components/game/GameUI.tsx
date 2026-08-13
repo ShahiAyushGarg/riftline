@@ -14,8 +14,8 @@ import {
 } from "@/game/settings";
 import { MAP_NAME } from "@/shared/map";
 import { MAX_PLAYERS, MAX_TEAM_SIZE } from "@/shared/constants";
-import { WEAPONS } from "@/shared/weapons";
-import type { GameMode, PlayerMeta, RoomState, ServerMessage } from "@/shared/types";
+import { WEAPONS, WEAPON_ORDER, DEFAULT_WEAPON } from "@/shared/weapons";
+import type { GameMode, PlayerMeta, RoomState, ServerMessage, WeaponId } from "@/shared/types";
 
 type Screen = "menu" | "lobby" | "match" | "end";
 
@@ -52,6 +52,7 @@ export function GameUI() {
   const [countdownLabel, setCountdownLabel] = useState<string | null>(null);
   const [endInfo, setEndInfo] = useState<{ winner: string; room: RoomState } | null>(null);
   const [loadingMap, setLoadingMap] = useState(false);
+  const [loadout, setLoadout] = useState<WeaponId>(DEFAULT_WEAPON);
   const isMobile = useMemo(
     () => typeof navigator !== "undefined" && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent),
     [],
@@ -264,12 +265,25 @@ export function GameUI() {
       )}
 
       {screen === "match" && !hud.alive && hud.matchState === "playing" && (
-        <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-destructive/10">
-          <span className="font-display text-4xl font-bold tracking-widest text-destructive">ELIMINATED</span>
-          {hud.eliminatedBy && <span className="text-sm text-foreground/80">by {hud.eliminatedBy}</span>}
-          <span className="font-display text-2xl text-foreground">
-            RESPAWNING IN {Math.max(1, Math.ceil(hud.respawnMs / 1000))}
-          </span>
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-background/80 px-6">
+          <div className="text-center">
+            <p className="font-display text-4xl font-bold tracking-widest text-destructive">ELIMINATED</p>
+            {hud.eliminatedBy && <p className="text-sm text-foreground/80">by {hud.eliminatedBy}</p>}
+          </div>
+          <LoadoutPicker
+            value={loadout}
+            onPick={(w) => {
+              setLoadout(w);
+              engineRef.current?.setLoadout(w);
+            }}
+          />
+          <button
+            className="btn-primary min-w-56"
+            disabled={hud.respawnMs > 0}
+            onClick={() => engineRef.current?.deploy()}
+          >
+            {hud.respawnMs > 0 ? `DEPLOY IN ${Math.max(1, Math.ceil(hud.respawnMs / 1000))}` : "DEPLOY"}
+          </button>
         </div>
       )}
 
@@ -313,7 +327,7 @@ export function GameUI() {
                     CREATE ROOM · FFA
                   </button>
                   <button className="btn-accent sm:col-span-2" onClick={doQuickPlay}>
-                    QUICK PLAY
+                    QUICK PLAY · VS AI BOTS
                   </button>
                 </div>
                 <div className="flex gap-2">
@@ -422,6 +436,20 @@ export function GameUI() {
             ) : (
               <TeamPanel title="PLAYERS" players={room.players} tone="a" />
             )}
+
+            <div className="panel space-y-3">
+              <h3 className="font-display tracking-widest text-foreground">YOUR LOADOUT</h3>
+              <LoadoutPicker
+                value={loadout}
+                onPick={(w) => {
+                  setLoadout(w);
+                  net.send({ t: "set_loadout", weapon: w });
+                }}
+              />
+              <p className="text-xs text-muted-foreground">
+                One weapon at a time — you can re-pick every time you respawn.
+              </p>
+            </div>
 
             <div className="flex flex-wrap gap-2">
               {isHost ? (
@@ -781,13 +809,41 @@ function HelpPanel({ onClose }: { onClose: () => void }) {
         <ul className="space-y-1 text-muted-foreground">
           <li><b className="text-foreground">WASD</b> move · <b className="text-foreground">SHIFT</b> sprint · <b className="text-foreground">CTRL</b> crouch · <b className="text-foreground">SPACE</b> jump</li>
           <li><b className="text-foreground">Left click</b> fire · <b className="text-foreground">Right click</b> aim · <b className="text-foreground">R</b> reload</li>
-          <li><b className="text-foreground">1–5 / wheel</b> switch weapons</li>
+          <li>Pick <b className="text-foreground">one loadout</b> in the lobby; re-pick it each time you respawn</li>
           <li><b className="text-foreground">TAB</b> scoreboard · <b className="text-foreground">ESC</b> pause</li>
         </ul>
         <button className="btn-primary w-full" onClick={onClose}>
           CLOSE
         </button>
       </div>
+    </div>
+  );
+}
+
+function LoadoutPicker({ value, onPick }: { value: WeaponId; onPick: (w: WeaponId) => void }) {
+  return (
+    <div className="grid w-full max-w-3xl gap-2 sm:grid-cols-4">
+      {WEAPON_ORDER.map((id) => {
+        const cfg = WEAPONS[id];
+        const active = id === value;
+        return (
+          <button
+            key={id}
+            onClick={() => onPick(id)}
+            className={`rounded-md border px-3 py-2 text-left transition-colors ${
+              active
+                ? "border-primary bg-primary/15 text-foreground"
+                : "border-border bg-card text-muted-foreground hover:border-primary/60"
+            }`}
+          >
+            <span className="block font-display text-sm tracking-widest text-foreground">{cfg.name}</span>
+            <span className="block text-[10px] tracking-[0.2em] text-primary">{cfg.role}</span>
+            <span className="mt-1 block text-xs">
+              DMG {cfg.damage} · {cfg.rpm} RPM · MAG {cfg.magSize}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
