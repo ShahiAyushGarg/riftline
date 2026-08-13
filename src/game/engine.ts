@@ -32,7 +32,7 @@ import {
   type TeamId,
   type WeaponId,
 } from "@/shared/types";
-import { DEFAULT_WEAPON, WEAPONS, WEAPON_ORDER, fireIntervalMs, weaponBySlot } from "@/shared/weapons";
+import { DEFAULT_WEAPON, WEAPONS, WEAPON_ORDER, fireIntervalMs } from "@/shared/weapons";
 
 import { audio } from "./audio";
 import { patchHud } from "./hud";
@@ -96,6 +96,8 @@ export class GameEngine {
 
   /* weapons (client-predicted, server authoritative) */
   weapon: WeaponId = DEFAULT_WEAPON;
+  /** loadout chosen for the next spawn */
+  loadout: WeaponId = DEFAULT_WEAPON;
   private mag = WEAPONS[DEFAULT_WEAPON].magSize;
   private reserve = WEAPONS[DEFAULT_WEAPON].reserveAmmo;
   private reloading = false;
@@ -624,10 +626,10 @@ export class GameEngine {
     this.alive = true;
     this.playing = true;
     this.health = MAX_HEALTH;
-    this.weapon = DEFAULT_WEAPON;
-    this.setWeaponModel(DEFAULT_WEAPON);
-    this.mag = WEAPONS[DEFAULT_WEAPON].magSize;
-    this.reserve = WEAPONS[DEFAULT_WEAPON].reserveAmmo;
+    this.weapon = this.loadout;
+    this.setWeaponModel(this.loadout);
+    this.mag = WEAPONS[this.loadout].magSize;
+    this.reserve = WEAPONS[this.loadout].reserveAmmo;
     this.reloading = false;
     const me = m.room.players.find((p) => p.id === net.playerId);
     this.team = me?.team ?? null;
@@ -651,6 +653,7 @@ export class GameEngine {
           this.weapon = m.weapons.weapon;
           this.setWeaponModel(this.weapon);
         }
+        if (!m.alive) patchHud({ alive: false, respawnMs: m.respawnInMs });
         this.reconcile(m.pos, m.vel, m.onGround, m.ack);
         break;
       }
@@ -688,6 +691,8 @@ export class GameEngine {
       case "died": {
         this.alive = false;
         this.mouseDown = false;
+        this.adsHeld = false;
+        this.exitPointerLock();
         patchHud({ alive: false, eliminatedBy: m.killer, respawnMs: m.respawnInMs }, true);
         break;
       }
@@ -697,11 +702,11 @@ export class GameEngine {
         this.pitch = 0;
         this.alive = true;
         this.health = m.health;
-        this.weapon = DEFAULT_WEAPON;
+        this.weapon = this.loadout;
         this.pendingSwitch = null;
-        this.setWeaponModel(DEFAULT_WEAPON);
-        this.mag = WEAPONS[DEFAULT_WEAPON].magSize;
-        this.reserve = WEAPONS[DEFAULT_WEAPON].reserveAmmo;
+        this.setWeaponModel(this.loadout);
+        this.mag = WEAPONS[this.loadout].magSize;
+        this.reserve = WEAPONS[this.loadout].reserveAmmo;
         this.reloading = false;
         this.recoilPitch = 0;
         this.recoilYaw = 0;
@@ -1145,6 +1150,25 @@ export class GameEngine {
     this.overlay.remove();
     this.renderer.domElement.remove();
   }
+}
+
+/** Vertical sunset gradient used by the sky dome. */
+function makeSunsetSky(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 8;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, "#2b4a86");
+  g.addColorStop(0.35, "#7d7fb0");
+  g.addColorStop(0.6, "#e79a6c");
+  g.addColorStop(0.82, "#f7c184");
+  g.addColorStop(1, "#f6d7ab");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 8, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function shortestAngle(a: number, b: number) {

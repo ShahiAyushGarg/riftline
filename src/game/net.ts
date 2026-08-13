@@ -25,6 +25,7 @@ const IDENTITY_KEY = "riftline.identity.v1";
 const JOIN_TIMEOUT_MS = 8000;
 const STALE_ROOM_SECONDS = 25;
 const OUT_FLUSH_MS = 50;
+const QUICK_PLAY_BOTS = 7;
 
 function makeId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -202,7 +203,7 @@ export class NetClient {
 
   /* ---------------------------- room actions ---------------------------- */
 
-  private async createRoom(mode: GameMode, minPlayers: number) {
+  private async createRoom(mode: GameMode, minPlayers: number, bots = 0) {
     if (this.status !== "open") await this.verifyBackend();
     if (this.status !== "open") return;
     await this.teardown();
@@ -241,6 +242,7 @@ export class NetClient {
       code,
       mode,
       minPlayers: Math.max(1, minPlayers),
+      bots,
       hostId: this.playerId,
       hostName: this.name,
       channel,
@@ -280,26 +282,13 @@ export class NetClient {
     this.startFlush();
   }
 
+  /** Quick play is an instant solo match against AI opponents. */
   private async quickPlay(mode: GameMode) {
     if (this.status !== "open") await this.verifyBackend();
     if (this.status !== "open") return;
-    await supabase.rpc("prune_stale_game_rooms");
-    const cutoff = new Date(Date.now() - STALE_ROOM_SECONDS * 1000).toISOString();
-    const { data } = await supabase
-      .from("game_rooms")
-      .select("code, player_count, max_players")
-      .eq("mode", mode)
-      .eq("match_state", "lobby")
-      .gt("last_seen_at", cutoff)
-      .neq("host_id", this.playerId)
-      .order("created_at", { ascending: true })
-      .limit(5);
-    const open = (data ?? []).find((r) => r.player_count < r.max_players);
-    if (open) {
-      await this.joinRoom(open.code);
-      return;
-    }
-    await this.createRoom(mode, 1);
+    void supabase.rpc("prune_stale_game_rooms");
+    await this.createRoom(mode, 1, QUICK_PLAY_BOTS);
+    this.host?.startBotMatch();
   }
 
   private async joinRoom(code: string) {
