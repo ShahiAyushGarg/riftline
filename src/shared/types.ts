@@ -5,7 +5,7 @@
 
 export type GameMode = "tdm" | "ffa";
 export type TeamId = "A" | "B" | null;
-export type WeaponId = "rifle" | "smg" | "shotgun" | "sniper" | "pistol";
+export type WeaponId = "rifle" | "smg" | "shotgun" | "sniper";
 
 export type MatchState =
   | "lobby"
@@ -31,6 +31,10 @@ export interface PlayerMeta {
   score: number;
   ping: number;
   connected: boolean;
+  /** AI-controlled opponent */
+  bot?: boolean;
+  /** loadout chosen for the next spawn */
+  loadout?: WeaponId;
 }
 
 /** Per-tick authoritative snapshot entry (high frequency, compact). */
@@ -115,7 +119,10 @@ export type ClientMessage =
   | { t: "input"; cmds: InputCommand[] }
   | { t: "shoot"; origin: [number, number, number]; dir: [number, number, number]; weapon: WeaponId; seq: number }
   | { t: "reload" }
-  | { t: "switch"; weapon: WeaponId }
+  /** Choose the loadout used on the next spawn (lobby or while dead only). */
+  | { t: "set_loadout"; weapon: WeaponId }
+  /** Confirm the loadout and spawn back into the match. */
+  | { t: "deploy" }
   | { t: "respawn" }
   | { t: "ping"; ts: number };
 
