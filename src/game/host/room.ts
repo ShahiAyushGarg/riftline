@@ -384,7 +384,8 @@ export class GameRoom {
     p.health = MAX_HEALTH;
     p.alive = true;
     p.respawnAt = 0;
-    p.weapon = DEFAULT_WEAPON;
+    p.weapon = p.loadout;
+    p.wantsDeploy = p.isBot;
     p.ammo = ServerPlayer.freshAmmo();
     p.reloadEndsAt = 0;
     p.switchingUntil = 0;
@@ -411,15 +412,29 @@ export class GameRoom {
     if (p.pending.length > 60) p.pending = p.pending.slice(-60);
   }
 
-  handleSwitch(p: ServerPlayer, weapon: WeaponId) {
-    if (!p.alive || !WEAPONS[weapon]) return;
-    const now = Date.now();
-    if (now < p.switchingUntil || weapon === p.weapon) return;
-    p.weapon = weapon;
-    p.switchingUntil = now + WEAPONS[weapon].switchTimeMs;
-    p.reloadEndsAt = 0;
+  /**
+   * Loadout selection is one-at-a-time: it can only change in the lobby or
+   * while dead, never mid-life, so there is no switching back and forth during
+   * a firefight.
+   */
+  setLoadout(p: ServerPlayer, weapon: WeaponId) {
+    if (!WEAPONS[weapon]) return;
+    if (p.alive && this.matchState === "playing") return;
+    p.loadout = weapon;
+    if (!p.alive || this.matchState !== "playing") {
+      p.weapon = weapon;
+      p.ammo = ServerPlayer.freshAmmo();
+    }
     this.sendSelf(p);
+    this.broadcastRoom();
   }
+
+  /** Confirm the chosen loadout and queue the respawn. */
+  deploy(p: ServerPlayer) {
+    if (p.alive) return;
+    p.wantsDeploy = true;
+  }
+
 
   handleReload(p: ServerPlayer) {
     if (!p.alive) return;
