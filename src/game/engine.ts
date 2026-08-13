@@ -363,19 +363,15 @@ export class GameEngine {
 
   private onKeyDown = (e: KeyboardEvent) => {
     if (!this.isLocked() && e.code !== "Escape") return;
-    if (["Tab", "Space", "ControlLeft", "KeyR", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"].includes(e.code)) {
+    if (["Tab", "Space", "ControlLeft", "KeyR"].includes(e.code)) {
       e.preventDefault();
     }
     if (e.repeat) return;
     this.keys.add(e.code);
     if (e.code === "Tab") this.cb.onScoreboard?.(true);
     if (e.code === "KeyR") this.tryReload();
-    const slotMatch = /^Digit([1-5])$/.exec(e.code);
-    if (slotMatch) {
-      const w = weaponBySlot(Number(slotMatch[1]));
-      if (w) this.trySwitch(w);
-    }
   };
+
 
   private onKeyUp = (e: KeyboardEvent) => {
     this.keys.delete(e.code);
@@ -407,13 +403,10 @@ export class GameEngine {
     if (e.button === 2) this.adsHeld = false;
   };
 
-  private onWheel = (e: WheelEvent) => {
-    if (!this.isLocked()) return;
-    const idx = WEAPON_ORDER.indexOf(this.weapon);
-    const dir = e.deltaY > 0 ? 1 : -1;
-    const next = WEAPON_ORDER[(idx + dir + WEAPON_ORDER.length) % WEAPON_ORDER.length]!;
-    this.trySwitch(next);
+  private onWheel = () => {
+    /* weapon switching is loadout-based; the wheel does nothing in a match */
   };
+
 
   private onContext = (e: Event) => e.preventDefault();
 
@@ -491,25 +484,29 @@ export class GameEngine {
     return this.alive && this.playing;
   }
 
-  private trySwitch(w: WeaponId) {
-    if (!this.canAct() || w === this.weapon) return;
-    const now = performance.now();
-    if (now < this.switchingUntil) return;
-    this.pendingSwitch = w;
-    this.switchingUntil = now + WEAPONS[w].switchTimeMs;
-    this.reloading = false;
-    this.reloadEndsAt = 0;
+  /**
+   * Loadout selection (lobby / after death only). The server owns the rule; the
+   * client just previews the model so the picker feels responsive.
+   */
+  setLoadout(w: WeaponId) {
+    if (this.loadout === w) return;
+    this.loadout = w;
     audio.play("switch");
-    net.send({ t: "switch", weapon: w });
-    // model swap happens at the midpoint of the lower/raise animation
-    window.setTimeout(() => {
-      if (this.disposed || this.pendingSwitch !== w) return;
-      this.setWeaponModel(w);
+    net.send({ t: "set_loadout", weapon: w });
+    if (!this.alive) {
       this.weapon = w;
-      this.pendingSwitch = null;
+      this.setWeaponModel(w);
+      this.mag = WEAPONS[w].magSize;
+      this.reserve = WEAPONS[w].reserveAmmo;
       this.publishWeaponHud();
-    }, WEAPONS[w].switchTimeMs * 0.45);
+    }
   }
+
+  deploy() {
+    net.send({ t: "deploy" });
+    this.requestPointerLock();
+  }
+
 
   private setWeaponModel(w: WeaponId) {
     this.vmModels.forEach((m, id) => {
