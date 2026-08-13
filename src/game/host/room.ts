@@ -14,6 +14,7 @@ import {
   TICK_RATE,
 } from "@/shared/constants";
 import { MAP_NAME, SPAWN_POINTS } from "@/shared/map";
+import { BOT_NAMES, BotBrain } from "./bot";
 import {
   createPhysicsState,
   eyeHeight,
@@ -173,6 +174,19 @@ export class GameRoom {
 
   get isFull() {
     return this.players.size >= this.settings.maxPlayers;
+  }
+
+  /** Fill the room with AI opponents (quick play). */
+  addBots(count: number) {
+    for (let i = 0; i < count; i++) {
+      if (this.players.size >= this.settings.maxPlayers) break;
+      const id = `bot_${i}_${Math.random().toString(36).slice(2, 7)}`;
+      const p = new ServerPlayer(id, BOT_NAMES[i % BOT_NAMES.length]!, id, null);
+      p.isBot = true;
+      p.ready = true;
+      this.addPlayer(p);
+      this.bots.push(new BotBrain(p));
+    }
   }
 
   addPlayer(p: ServerPlayer) {

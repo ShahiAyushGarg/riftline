@@ -190,8 +190,12 @@ export class HostSession {
         if (this.room.players.has(p.id)) this.room.handleReload(p);
         return;
       }
-      case "switch": {
-        if (this.room.players.has(p.id)) this.room.handleSwitch(p, msg.weapon);
+      case "set_loadout": {
+        if (this.room.players.has(p.id)) this.room.setLoadout(p, msg.weapon);
+        return;
+      }
+      case "deploy": {
+        if (this.room.players.has(p.id)) this.room.deploy(p);
         return;
       }
       case "respawn": {
