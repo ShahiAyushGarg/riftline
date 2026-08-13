@@ -68,6 +68,7 @@ export class ServerPlayer {
   sessionToken: string;
   team: TeamId = null;
   isHost = false;
+  isBot = false;
   ready = false;
   kills = 0;
   deaths = 0;
@@ -87,6 +88,10 @@ export class ServerPlayer {
   alive = false;
   respawnAt = 0;
   weapon: WeaponId = DEFAULT_WEAPON;
+  /** loadout used on the next spawn; only changeable in lobby or while dead */
+  loadout: WeaponId = DEFAULT_WEAPON;
+  /** set once the player confirms their loadout after dying */
+  wantsDeploy = true;
   ammo: Record<WeaponId, AmmoState>;
   reloadEndsAt = 0;
   switchingUntil = 0;
@@ -95,7 +100,7 @@ export class ServerPlayer {
   lastDamagedBy: string | null = null;
   lastDeathAt = 0;
 
-  constructor(id: string, name: string, sessionToken: string, transport: Transport) {
+  constructor(id: string, name: string, sessionToken: string, transport: Transport | null) {
     this.id = id;
     this.name = name;
     this.sessionToken = sessionToken;
@@ -127,6 +132,8 @@ export class ServerPlayer {
       score: this.score,
       ping: this.ping,
       connected: this.connected,
+      bot: this.isBot,
+      loadout: this.loadout,
     };
   }
 }
