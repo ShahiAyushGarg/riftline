@@ -8,7 +8,7 @@ const GameUI = React.lazy(() =>
 
 const title = "Foundry Yard — Multiplayer Arena FPS";
 const description =
-  "Foundry Yard is a browser-based multiplayer arena FPS: server-authoritative gunplay, five weapons, team deathmatch and free-for-all rooms.";
+  "Foundry Yard is a browser-based multiplayer arena FPS: host-authoritative gunplay, AI opponents, four loadouts, team deathmatch and free-for-all rooms.";
 
 export const Route = createFileRoute("/")({
   head: () => ({

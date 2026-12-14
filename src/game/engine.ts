@@ -7,7 +7,7 @@ import {
   PLAYER_CROUCH_HEIGHT,
   PLAYER_HEIGHT,
 } from "@/shared/constants";
-import { MAP_BOXES, MAP_HALF, type Box } from "@/shared/map";
+import { MAP_HALF } from "@/shared/map";
 import {
   createPhysicsState,
   eyeHeight,
@@ -38,6 +38,8 @@ import { audio } from "./audio";
 import { patchHud } from "./hud";
 import { buildPlayerModel, buildWeaponModel, muzzleOffset } from "./models";
 import { net } from "./net";
+import { EnvironmentArt } from "./environment";
+import { PALETTE } from "./assets";
 import { getSettings, subscribeSettings, type Quality } from "./settings";
 
 const TEAM_A_COLOR = 0x1f6fe0; // saturated blue
@@ -68,6 +70,8 @@ export class GameEngine {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
+  private art: EnvironmentArt | undefined;
+  private artReady = false;
   private camera: THREE.PerspectiveCamera;
   private vmScene = new THREE.Scene();
   private vmCamera: THREE.PerspectiveCamera;
@@ -166,6 +170,9 @@ export class GameEngine {
     this.renderer.shadowMap.enabled = s.quality !== "low";
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.autoClear = false;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(0xeaf2f7, 1);
     container.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.display = "block";
@@ -223,14 +230,14 @@ export class GameEngine {
 
   private buildWorld() {
     // ---- sunset theme: warm haze, low orange sun, cool sky above ----
-    const HAZE = 0xf0b183;
+    const HAZE = PALETTE.haze;
     this.scene.background = new THREE.Color(HAZE);
     this.scene.fog = new THREE.Fog(HAZE, 55, 165);
     this.renderer.setClearColor(HAZE, 1);
 
-    const hemi = new THREE.HemisphereLight(0xffd6a8, 0x6b5540, 1.25);
+    const hemi = new THREE.HemisphereLight(0xc6dcf0, 0x707456, 1.6);
     this.scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xffb066, 2.1);
+    const sun = new THREE.DirectionalLight(0xffd1a0, 2.6);
     sun.position.set(-46, 20, -30);
     sun.castShadow = this.quality !== "low";
     sun.shadow.mapSize.set(this.quality === "high" ? 2048 : 1024, this.quality === "high" ? 2048 : 1024);
@@ -239,40 +246,18 @@ export class GameEngine {
     sun.shadow.camera.top = 50;
     sun.shadow.camera.bottom = -50;
     sun.shadow.camera.far = 160;
-    sun.shadow.bias = -0.0009;
+    sun.shadow.bias = -0.00025;
+    sun.shadow.normalBias = 0.035;
     sun.shadow.radius = 2.5;
     this.scene.add(sun);
     const fill = new THREE.DirectionalLight(0x8fb6ff, 0.5);
     fill.position.set(30, 26, 30);
     this.scene.add(fill);
 
-    // sand, grass and sun-baked stone
-    const materials: Record<Box["kind"], THREE.Material> = {
-      floor: new THREE.MeshStandardMaterial({ color: 0xd9b183, roughness: 0.96 }),
-      sand: new THREE.MeshStandardMaterial({ color: 0xe0bb8c, roughness: 0.96 }),
-      grass: new THREE.MeshStandardMaterial({ color: 0x7f9a4e, roughness: 0.9 }),
-      rock: new THREE.MeshStandardMaterial({ color: 0xa8825f, roughness: 0.9 }),
-      wall: new THREE.MeshStandardMaterial({ color: 0xc9a980, roughness: 0.85 }),
-      crate: new THREE.MeshStandardMaterial({ color: 0xb68a55, roughness: 0.8 }),
-      wood: new THREE.MeshStandardMaterial({ color: 0x8a5f38, roughness: 0.85 }),
-      platform: new THREE.MeshStandardMaterial({ color: 0xcbb08b, roughness: 0.88 }),
-      step: new THREE.MeshStandardMaterial({ color: 0xc2a582, roughness: 0.9 }),
-      pillar: new THREE.MeshStandardMaterial({ color: 0xb59870, roughness: 0.75, metalness: 0.1 }),
-      barrier: new THREE.MeshStandardMaterial({ color: 0x8c7a52, roughness: 0.7 }),
-    };
-
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    for (const b of MAP_BOXES) {
-      if (b.hidden) continue;
-      const mesh = new THREE.Mesh(geo, materials[b.kind]);
-      mesh.position.set(b.c[0], b.c[1], b.c[2]);
-      mesh.scale.set(b.h[0] * 2, b.h[1] * 2, b.h[2] * 2);
-      mesh.castShadow = b.kind !== "floor" && !b.decal && this.quality !== "low";
-      mesh.receiveShadow = true;
-      mesh.matrixAutoUpdate = false;
-      mesh.updateMatrix();
-      this.scene.add(mesh);
-    }
+    this.art = new EnvironmentArt(this.quality);
+    this.scene.add(this.art.group);
+    this.art.ready.then(() => { if (!this.disposed) this.artReady = true; })
+      .catch((error: unknown) => console.error("Environment asset failed", error));
 
     // team-coloured spawn floor markers
     const markerGeo = new THREE.PlaneGeometry(18, 6);
@@ -325,7 +310,7 @@ export class GameEngine {
     key.position.set(0.6, 1, 0.7);
     this.vmScene.add(key);
     for (const id of WEAPON_ORDER) {
-      const m = buildWeaponModel(id);
+      const m = buildWeaponModel(id, false, this.art?.surfaces.materials.metal);
       m.visible = id === this.weapon;
       const scale = WEAPONS[id].scale;
       m.scale.setScalar(scale);
@@ -774,7 +759,7 @@ export class GameEngine {
       if (rp.weapon !== p.w) {
         rp.weapon = p.w;
         if (rp.weaponMesh) rp.parts.weaponMount.remove(rp.weaponMesh);
-        const mesh = buildWeaponModel(p.w, true);
+        const mesh = buildWeaponModel(p.w, true, this.art?.surfaces.materials.metal);
         mesh.scale.setScalar(WEAPONS[p.w].scale * 1.1);
         rp.parts.weaponMount.add(mesh);
         rp.weaponMesh = mesh;
@@ -843,7 +828,8 @@ export class GameEngine {
     const now = performance.now();
 
     this.updateLocal(dt, now);
-    this.updateRemotes(now);
+    this.updateRemotes(now, dt);
+    this.art?.tick(now / 1000);
     this.updateEffects(now);
     this.updateViewmodel(dt, now);
     this.updateOverlay(now);
@@ -969,19 +955,17 @@ export class GameEngine {
     this.muzzleLight.intensity = now < this.muzzleUntil ? 6 : 0;
   }
 
-  private updateRemotes(now: number) {
+  private updateRemotes(now: number, dt: number) {
     const renderTime = Date.now() - this.serverTimeOffset - 110;
     for (const rp of this.remotes.values()) {
       const buf = rp.buffer;
       if (buf.length === 0) continue;
-      let a = buf[0]!;
-      let b = buf[buf.length - 1]!;
+      let a = buf[0];
+      let b = buf[buf.length - 1];
+      if (!a || !b) continue;
       for (let i = 0; i < buf.length - 1; i++) {
-        if (buf[i]!.ts <= renderTime && buf[i + 1]!.ts >= renderTime) {
-          a = buf[i]!;
-          b = buf[i + 1]!;
-          break;
-        }
+        const from = buf[i], to = buf[i + 1];
+        if (from && to && from.ts <= renderTime && to.ts >= renderTime) { a = from; b = to; break; }
       }
       const span = Math.max(1, b.ts - a.ts);
       const t = THREE.MathUtils.clamp((renderTime - a.ts) / span, 0, 1);
@@ -990,13 +974,8 @@ export class GameEngine {
       rp.group.rotation.y = yaw + Math.PI;
       const crouch = b.crouch;
       rp.group.scale.y = THREE.MathUtils.damp(rp.group.scale.y, crouch ? 0.68 : 1, 12, 0.016);
-      rp.parts.head.rotation.x = THREE.MathUtils.clamp(-b.pitch, -0.7, 0.7);
       rp.parts.weaponMount.rotation.x = THREE.MathUtils.clamp(-b.pitch, -1.1, 1.1);
-      // leg animation from speed
-      rp.bobPhase += b.speed * 0.35;
-      const swing = Math.sin(rp.bobPhase) * 0.5 * b.speed;
-      rp.parts.legL.rotation.x = swing;
-      rp.parts.legR.rotation.x = -swing;
+      rp.parts.update(b.speed, b.pitch, dt);
       if (rp.nameplate) rp.nameplate.visible = !rp.dead;
     }
     void now;
@@ -1103,6 +1082,8 @@ export class GameEngine {
     this.renderer.render(this.scene, this.camera);
     this.renderer.clearDepth();
     this.renderer.render(this.vmScene, this.vmCamera);
+    const weaponReady = this.vmModels.get(this.weapon)?.userData['modelReady'];
+    if (this.artReady && weaponReady) this.container.setAttribute("data-scene-ready", "true");
   }
 
   private publishWeaponHud() {
@@ -1138,14 +1119,20 @@ export class GameEngine {
     document.removeEventListener("pointerlockchange", this.onPointerLockChange);
     this.renderer.domElement.removeEventListener("contextmenu", this.onContext);
     this.exitPointerLock();
-    this.scene.traverse((o) => {
+    this.art?.dispose();
+    this.container.removeAttribute("data-scene-ready");
+    this.remotes.forEach((rp) => rp.parts.dispose());
+    this.vmModels.forEach((m) => { m.userData['disposed'] = true; });
+    const release = (o: THREE.Object3D) => {
       if (o instanceof THREE.Mesh) {
         o.geometry.dispose();
         const m = o.material;
         if (Array.isArray(m)) m.forEach((x) => x.dispose());
         else m.dispose();
       }
-    });
+    };
+    this.scene.traverse(release);
+    this.vmScene.traverse(release);
     this.renderer.dispose();
     this.overlay.remove();
     this.renderer.domElement.remove();

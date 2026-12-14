@@ -2,158 +2,53 @@ import * as THREE from "three";
 import { WEAPONS } from "@/shared/weapons";
 import type { WeaponId } from "@/shared/types";
 
-/**
- * Original low-poly weapon models built from primitives. Each weapon now has a
- * hand-built silhouette (receiver, handguard, stock, magazine, muzzle device)
- * instead of one shared blank, so the four loadouts read differently in the
- * viewmodel and in third person. Compact by design so the viewmodel never
- * covers the centre of the screen.
- */
-export function buildWeaponModel(id: WeaponId, thirdPerson = false): THREE.Group {
+import { cloneModel, loadModel, normalizeModel, PALETTE } from "./assets";
+
+/** Authored CC0 mesh, normalized to the existing weapon/optic coordinate system. */
+export function buildWeaponModel(id: WeaponId, thirdPerson = false, surface?: THREE.MeshStandardMaterial): THREE.Group {
   const cfg = WEAPONS[id];
-  const g = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.5, metalness: 0.45 });
-  const accent = new THREE.MeshStandardMaterial({ color: cfg.accent, roughness: 0.4, metalness: 0.25 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x30363c, roughness: 0.62, metalness: 0.35 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0x22262a, roughness: 0.35, metalness: 0.85 });
-  const grip = new THREE.MeshStandardMaterial({ color: 0x24292e, roughness: 0.9, metalness: 0.05 });
-  const wood = new THREE.MeshStandardMaterial({ color: 0x6b4526, roughness: 0.75, metalness: 0.05 });
-
-  const add = (
-    geo: THREE.BufferGeometry,
-    mat: THREE.Material,
-    pos: [number, number, number],
-    rot: [number, number, number] = [0, 0, 0],
-  ) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(...pos);
-    m.rotation.set(...rot);
-    m.castShadow = thirdPerson;
-    g.add(m);
-    return m;
-  };
-  const boxOf = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
-  const tube = (r: number, len: number, seg = 10) => new THREE.CylinderGeometry(r, r, len, seg);
-  const alongZ: [number, number, number] = [Math.PI / 2, 0, 0];
-
-  /** shared pistol grip + trigger guard */
-  const addGrip = (z: number, tilt = 0.3) => {
-    add(boxOf(0.05, 0.135, 0.07), grip, [0, -0.105, z], [tilt, 0, 0]);
-    add(boxOf(0.048, 0.02, 0.075), dark, [0, -0.035, z - 0.055]);
-  };
-  /** rail with visible slots on top of the receiver */
-  const addRail = (z: number, len: number, y: number) => {
-    add(boxOf(0.03, 0.012, len), steel, [0, y, z]);
-    const slots = Math.max(3, Math.round(len / 0.05));
-    for (let i = 0; i < slots; i++) {
-      add(boxOf(0.036, 0.008, 0.012), dark, [0, y + 0.008, z - len / 2 + 0.02 + i * (len / slots)]);
-    }
-  };
-
-  const L = cfg.bodyLength;
-
-  if (id === "rifle") {
-    // upper + lower receiver
-    add(boxOf(0.072, 0.085, L * 0.42), body, [0, 0.008, -L * 0.02]);
-    add(boxOf(0.066, 0.06, L * 0.3), dark, [0, -0.055, L * 0.02]);
-    // ejection port + charging handle
-    add(boxOf(0.078, 0.03, 0.07), steel, [0.006, 0.03, -L * 0.1]);
-    // vented handguard
-    add(boxOf(0.062, 0.062, L * 0.38), dark, [0, 0.006, -L * 0.42]);
-    for (let i = 0; i < 4; i++) {
-      add(boxOf(0.068, 0.012, 0.014), steel, [0, 0.006, -L * 0.3 - i * 0.055]);
-    }
-    addRail(-L * 0.22, L * 0.44, 0.05);
-    // barrel + muzzle brake
-    add(tube(0.014, L * 0.28, 8), steel, [0, 0.006, -L * 0.72], alongZ);
-    add(tube(0.024, 0.055, 8), dark, [0, 0.006, -L * 0.85], alongZ);
-    add(boxOf(0.05, 0.05, 0.02), steel, [0, 0.006, -L * 0.9]);
-    // angled magazine
-    add(boxOf(0.048, 0.17, 0.062), accent, [0, -0.115, -L * 0.02], [-0.16, 0, 0]);
-    add(boxOf(0.05, 0.02, 0.064), dark, [0, -0.2, -L * 0.005], [-0.16, 0, 0]);
-    addGrip(L * 0.16, 0.32);
-    // collapsible stock with cheek riser
-    add(boxOf(0.036, 0.036, L * 0.16), steel, [0, -0.01, L * 0.24]);
-    add(boxOf(0.05, 0.09, L * 0.16), body, [0, -0.02, L * 0.38]);
-    add(boxOf(0.048, 0.03, L * 0.12), dark, [0, 0.032, L * 0.36]);
-    add(boxOf(0.056, 0.11, 0.026), grip, [0, -0.03, L * 0.46]);
-  } else if (id === "smg") {
-    // compact boxy receiver
-    add(boxOf(0.07, 0.085, L * 0.52), body, [0, 0.005, -L * 0.06]);
-    add(boxOf(0.076, 0.026, 0.06), steel, [0.005, 0.036, -L * 0.16]);
-    addRail(-L * 0.16, L * 0.4, 0.05);
-    // shrouded barrel
-    add(tube(0.018, L * 0.26, 8), dark, [0, 0.0, -L * 0.5], alongZ);
-    for (let i = 0; i < 3; i++) add(boxOf(0.044, 0.01, 0.012), steel, [0, 0.018, -L * 0.44 - i * 0.05]);
-    add(tube(0.022, 0.05, 8), steel, [0, 0, -L * 0.66], alongZ);
-    // long curved magazine in the grip
-    add(boxOf(0.045, 0.19, 0.055), accent, [0, -0.125, -L * 0.02], [-0.06, 0, 0]);
-    add(boxOf(0.047, 0.02, 0.057), dark, [0, -0.222, -L * 0.014]);
-    addGrip(L * 0.2, 0.26);
-    // side-folding wire stock
-    add(boxOf(0.012, 0.012, L * 0.28), steel, [0.03, 0.02, L * 0.3]);
-    add(boxOf(0.012, 0.012, L * 0.28), steel, [-0.03, 0.02, L * 0.3]);
-    add(boxOf(0.075, 0.075, 0.022), grip, [0, 0.02, L * 0.45]);
-    // foregrip
-    add(boxOf(0.036, 0.09, 0.04), grip, [0, -0.075, -L * 0.34], [0.12, 0, 0]);
-  } else if (id === "shotgun") {
-    // wide receiver
-    add(boxOf(0.082, 0.1, L * 0.34), body, [0, 0.005, -L * 0.04]);
-    add(boxOf(0.086, 0.03, 0.09), steel, [0.004, 0.04, -L * 0.08]);
-    // barrel + tube magazine underneath
-    add(tube(0.026, L * 0.62, 10), steel, [0, 0.028, -L * 0.5], alongZ);
-    add(tube(0.021, L * 0.5, 8), dark, [0, -0.026, -L * 0.44], alongZ);
-    // pump handle
-    add(boxOf(0.07, 0.07, 0.14), wood, [0, -0.024, -L * 0.4]);
-    for (let i = 0; i < 4; i++) add(boxOf(0.074, 0.012, 0.012), dark, [0, -0.024, -L * 0.44 + i * 0.032]);
-    // bead sight
-    add(boxOf(0.012, 0.02, 0.012), accent, [0, 0.062, -L * 0.78]);
-    add(boxOf(0.03, 0.014, 0.05), steel, [0, 0.055, -L * 0.16]);
-    addGrip(L * 0.14, 0.3);
-    // wooden stock
-    add(boxOf(0.06, 0.11, L * 0.34), wood, [0, -0.03, L * 0.32]);
-    add(boxOf(0.062, 0.13, 0.028), grip, [0, -0.045, L * 0.49]);
-    // shell loops on the side
-    for (let i = 0; i < 4; i++) add(tube(0.013, 0.05, 6), accent, [0.05, -0.02, L * 0.2 + i * 0.055], [0, 0, Math.PI / 2]);
-  } else {
-    // sniper: long heavy chassis
-    add(boxOf(0.078, 0.1, L * 0.4), body, [0, 0.005, -L * 0.04]);
-    add(boxOf(0.06, 0.05, L * 0.28), dark, [0, -0.06, -L * 0.02]);
-    // bolt handle
-    add(tube(0.011, 0.075, 6), steel, [0.05, 0.03, L * 0.06], [0, 0, Math.PI / 2.2]);
-    add(new THREE.SphereGeometry(0.016, 8, 6), steel, [0.086, 0.022, L * 0.06]);
-    // fluted heavy barrel + brake
-    add(tube(0.02, L * 0.62, 10), steel, [0, 0.01, -L * 0.5], alongZ);
-    add(tube(0.03, 0.09, 10), dark, [0, 0.01, -L * 0.84], alongZ);
-    for (let i = 0; i < 3; i++) add(boxOf(0.062, 0.012, 0.014), steel, [0, 0.01, -L * 0.8 + i * 0.03]);
-    // scope: rings, tube, bells
-    add(boxOf(0.03, 0.03, 0.03), steel, [0, 0.075, -L * 0.28]);
-    add(boxOf(0.03, 0.03, 0.03), steel, [0, 0.075, -L * 0.08]);
-    add(tube(0.026, L * 0.34, 12), dark, [0, 0.104, -L * 0.18], alongZ);
-    add(tube(0.034, 0.05, 12), steel, [0, 0.104, -L * 0.34], alongZ);
-    add(tube(0.032, 0.045, 12), steel, [0, 0.104, -L * 0.02], alongZ);
-    add(tube(0.012, 0.03, 8), accent, [0.03, 0.104, -L * 0.18], [0, 0, Math.PI / 2]);
-    // box magazine
-    add(boxOf(0.052, 0.11, 0.075), accent, [0, -0.105, -L * 0.06]);
-    addGrip(L * 0.16, 0.24);
-    // thumbhole stock with cheek rest + monopod
-    add(boxOf(0.055, 0.12, L * 0.34), body, [0, -0.02, L * 0.36]);
-    add(boxOf(0.052, 0.036, L * 0.16), dark, [0, 0.05, L * 0.34]);
-    add(boxOf(0.058, 0.12, 0.03), grip, [0, -0.03, L * 0.52]);
-    // folded bipod under the handguard
-    add(boxOf(0.014, 0.075, 0.014), steel, [0.022, -0.06, -L * 0.56], [0, 0, 0.25]);
-    add(boxOf(0.014, 0.075, 0.014), steel, [-0.022, -0.06, -L * 0.56], [0, 0, -0.25]);
-  }
-
-  // rail-mounted holographic optic (viewmodel only; sniper keeps its scope)
+  const group = new THREE.Group();
+  group.name = `weapon-${id}`;
   if (!thirdPerson && id !== "sniper") {
     const optic = buildHolographicOptic();
     optic.group.name = "optic";
-    optic.group.position.set(0, 0.102, -L * 0.2);
-    g.add(optic.group);
+    optic.group.position.set(0, 0.102, -cfg.bodyLength * 0.2);
+    group.add(optic.group);
   }
-
-  return g;
+  const ready = loadModel(id).then((gltf) => {
+    if (group.userData['disposed']) return;
+    const model = cloneModel(gltf);
+    // These authored weapons point along +X; gameplay/viewmodel points down -Z.
+    model.rotation.y = Math.PI / 2;
+    model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+    const scale = cfg.bodyLength * 1.38 / Math.max(size.z, 0.001);
+    model.scale.setScalar(scale);
+    model.position.set(-(bounds.min.x + bounds.max.x) * scale / 2,
+      (id === "sniper" ? 0.14 : 0.065) - bounds.max.y * scale,
+      -(bounds.min.z + bounds.max.z) * scale / 2 - cfg.bodyLength * 0.23);
+    model.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const refine = (base: THREE.Material) => {
+        const material = base instanceof THREE.MeshStandardMaterial ? base : new THREE.MeshStandardMaterial();
+        const brightness = (material.color.r + material.color.g + material.color.b) / 3;
+        material.color.setHex(brightness > 0.18 ? PALETTE.aluminum : PALETTE.polymer);
+        material.metalness = brightness > 0.18 ? 0.78 : 0.12;
+        material.roughness = brightness > 0.18 ? 0.42 : 0.84;
+        if (surface) { material.normalMap = surface.normalMap; material.roughnessMap = surface.roughnessMap; material.normalScale.set(0.15, 0.15); }
+        return material;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(refine) : refine(o.material);
+      o.castShadow = thirdPerson;
+      o.receiveShadow = thirdPerson;
+    });
+    group.add(model);
+    group.userData['modelReady'] = true;
+  });
+  group.userData['ready'] = ready;
+  ready.catch((error: unknown) => console.error(`Weapon asset ${id} failed`, error));
+  return group;
 }
 
 /* ---------------------------------------------------------------------- *
@@ -315,66 +210,47 @@ export function muzzleOffset(id: WeaponId): THREE.Vector3 {
   return new THREE.Vector3(0, 0.02, -L * 0.92);
 }
 
-/** Simple original team-coloured operator model. */
-export function buildPlayerModel(teamColor: number): {
-  group: THREE.Group;
-  head: THREE.Mesh;
-  torso: THREE.Mesh;
-  legL: THREE.Mesh;
-  legR: THREE.Mesh;
-  armR: THREE.Mesh;
-  weaponMount: THREE.Group;
-} {
+/** Rigged CC0 operator: real bone animation, original collision and team markers. */
+export function buildPlayerModel(teamColor: number) {
   const group = new THREE.Group();
-  const suit = new THREE.MeshStandardMaterial({ color: 0xdfe4e8, roughness: 0.6, metalness: 0.05 });
-  const team = new THREE.MeshStandardMaterial({ color: teamColor, roughness: 0.45, metalness: 0.15 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x4a545e, roughness: 0.7 });
-
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 0.32), team);
-  torso.position.y = 1.18;
-  torso.castShadow = true;
+  // A small chest/arm identification band remains compatible with team recoloring.
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.095, 10),
+    new THREE.MeshStandardMaterial({ color: teamColor, roughness: 0.8 }));
+  torso.position.set(-0.27, 1.38, 0);
   group.add(torso);
-
-  // subtle dark rim so saturated team colors pop against the bright arena
-  const rimMat = new THREE.MeshBasicMaterial({ color: 0x10161a, side: THREE.BackSide, transparent: true, opacity: 0.35 });
-  const rim = new THREE.Mesh(new THREE.BoxGeometry(0.61, 0.78, 0.38), rimMat);
-  rim.position.copy(torso.position);
-  group.add(rim);
-
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.35), suit);
-  chest.position.y = 1.32;
-  group.add(chest);
-
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), suit);
-  head.position.y = 1.68;
-  head.castShadow = true;
-  group.add(head);
-
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.02), new THREE.MeshStandardMaterial({ color: 0x22333d, roughness: 0.25, metalness: 0.6 }));
-  visor.position.set(0, 1.7, -0.16);
-  group.add(visor);
-
-  const legGeo = new THREE.BoxGeometry(0.2, 0.82, 0.22);
-  const legL = new THREE.Mesh(legGeo, dark);
-  legL.position.set(-0.15, 0.41, 0);
-  legL.castShadow = true;
-  const legR = new THREE.Mesh(legGeo, dark);
-  legR.position.set(0.15, 0.41, 0);
-  legR.castShadow = true;
-  group.add(legL, legR);
-
-  const armGeo = new THREE.BoxGeometry(0.14, 0.5, 0.16);
-  const armL = new THREE.Mesh(armGeo, suit);
-  armL.position.set(-0.35, 1.2, -0.08);
-  group.add(armL);
-  const armR = new THREE.Mesh(armGeo, suit);
-  armR.position.set(0.35, 1.2, -0.08);
-  armR.castShadow = true;
-  group.add(armR);
-
+  const head = new THREE.Object3D(), legL = new THREE.Object3D(), legR = new THREE.Object3D(), armR = new THREE.Object3D();
   const weaponMount = new THREE.Group();
-  weaponMount.position.set(0.3, 1.28, -0.3);
+  weaponMount.position.set(0.22, 1.24, 0.3);
+  weaponMount.rotation.y = Math.PI;
   group.add(weaponMount);
-
-  return { group, head, torso, legL, legR, armR, weaponMount };
+  let mixer: THREE.AnimationMixer | undefined;
+  let idle: THREE.AnimationAction | undefined;
+  let walk: THREE.AnimationAction | undefined;
+  let current: THREE.AnimationAction | undefined;
+  let headBone: THREE.Object3D | undefined;
+  const ready = loadModel("soldier").then((gltf) => {
+    if (group.userData['disposed']) return;
+    const model = cloneModel(gltf);
+    normalizeModel(model, 1.8);
+    group.add(model);
+    headBone = model.getObjectByName("Head");
+    mixer = new THREE.AnimationMixer(model);
+    const idleClip = gltf.animations.find((clip) => clip.name.endsWith("|Idle"));
+    const walkClip = gltf.animations.find((clip) => clip.name.endsWith("|Walk_Carry")) ?? gltf.animations.find((clip) => clip.name.endsWith("|Walk"));
+    if (idleClip) idle = mixer.clipAction(idleClip);
+    if (walkClip) walk = mixer.clipAction(walkClip);
+    idle?.play(); current = idle;
+    group.userData['modelReady'] = true;
+  });
+  ready.catch((error: unknown) => console.error("Operator asset failed", error));
+  group.userData['ready'] = ready;
+  const update = (speed: number, pitch: number, dt: number) => {
+    const next = speed > 0.3 ? walk : idle;
+    if (next && next !== current) { current?.fadeOut(0.16); next.reset().fadeIn(0.16).play(); current = next; }
+    if (walk) walk.timeScale = Math.max(0.65, speed / 2.5);
+    mixer?.update(Math.min(dt, 0.05));
+    if (headBone) headBone.rotation.x += THREE.MathUtils.clamp(pitch, -0.5, 0.5) * 0.35;
+  };
+  const dispose = () => { group.userData['disposed'] = true; mixer?.stopAllAction(); if (mixer) mixer.uncacheRoot(mixer.getRoot()); };
+  return { group, head, torso, legL, legR, armR, weaponMount, update, dispose };
 }
